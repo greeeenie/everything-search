@@ -27,9 +27,17 @@ Use the configured public HTTPS origin. These examples use `https://search.examp
 
 Запросите API-токен у администратора. В примерах используется `https://search.example.com`. Если сервер развёрнут на другом домене, замените адрес во всех настройках. Храните токен в менеджере секретов клиента или в переменной окружения.
 
-The v3 gateway runs ten built-in marketplace connectors behind the same MCP and REST endpoints.
+The gateway serves 16 built-in connectors through MCP and REST. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`. Use `marketplaces=["groceries"]` for `samokat`, `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, and `metro`, or `marketplaces=["all"]` for all 16. VkusVill uses its official anonymous MCP endpoint.
 
-В шлюз v3 встроены десять коннекторов маркетплейсов. Они доступны через общие точки входа MCP и REST.
+Через MCP и REST доступны 16 площадок. Передайте `marketplaces=["groceries"]` для поиска продуктов или `marketplaces=["all"]` для поиска по всем площадкам. ВкусВилл доступен через анонимный MCP.
+
+### Samokat catalog OAuth / Подключение каталога Самоката
+
+Set `RESEARCH_PUBLIC_BASE_URL` to the gateway's public HTTPS origin. Open `https://search.example.com/integrations/samokat/connect`, enter your gateway API token if prompted, and authorize catalog access with Samokat. Samokat reads the client document at `/.well-known/samokat-client.json` and returns to `/integrations/samokat/callback`. The default scope is `mcp.samokat.showcase:view`. The gateway stores the grant in SQLite and shares it across searches on that deployment.
+
+Check `GET /integrations/samokat/status` with gateway credentials. Add `?probe=1` to list the upstream tool names and parameters. Send `POST /integrations/samokat/disconnect` to remove the grant and request revocation. Operators can also supply `RESEARCH_SAMOKAT_ACCESS_TOKEN` with an optional `RESEARCH_SAMOKAT_REFRESH_TOKEN` and `RESEARCH_SAMOKAT_CLIENT_ID`. Remove environment-provided credentials from the deployment when disconnecting permanently. `RESEARCH_SAMOKAT_MCP_URL` and `RESEARCH_SAMOKAT_SCOPES` override the upstream endpoint and requested scope.
+
+Для подключения откройте `https://search.example.com/integrations/samokat/connect` и подтвердите доступ к каталогу. До подключения Самокат пропускается, остальные площадки работают в обычном режиме.
 
 ### ChatGPT
 

@@ -12,14 +12,21 @@ from .citilink import CitilinkConnector
 from .detmir import DetmirConnector
 from .dns import DnsConnector
 from .lamoda import LamodaConnector
+from .lenta import LentaConnector
+from .magnit import MagnitConnector
 from .megamarket import MegamarketConnector
+from .metro import MetroConnector
 from .ozon import OzonConnector
+from .samokat import SamokatConnector
+from .vkusvill import VkusVillConnector
 from .wildberries import WildberriesConnector
+from .yandex_lavka import YandexLavkaConnector
 from .yandex_market import YandexMarketConnector
 from ..config import Settings
 from ..discovery import canonical_url
 from ..models import Offer, Product
 from ..network import AccessError
+from ..samokat_oauth import SamokatOAuthClient
 from ..shopping import (
     available_priced_offer, dedupe_reviews, merge_product, normalize_conditional_price, offer_key,
     offer_matches_model,
@@ -30,6 +37,7 @@ from ..store import Store
 CONNECTOR_TYPES = (
     WildberriesConnector, OzonConnector, YandexMarketConnector, AvitoConnector, AliExpressConnector,
     DnsConnector, CitilinkConnector, MegamarketConnector, LamodaConnector, DetmirConnector,
+    SamokatConnector, VkusVillConnector, YandexLavkaConnector, LentaConnector, MagnitConnector, MetroConnector,
 )
 BREAKER_FAILURES = {"blocked", "timeout", "error"}
 SEARCH_TIMEOUT = 45
@@ -54,9 +62,16 @@ class NativeMarketplaceHub:
         self.settings = settings
         self.store = store
         self.transport = transport if transport is not None else ConnectorTransport(settings)
-        self.connectors = dict(connectors) if connectors is not None else {
-            connector.name: connector(self.transport) for connector in CONNECTOR_TYPES
-        }
+        if connectors is None:
+            upstream_oauth = SamokatOAuthClient(
+                settings, self.transport, memory_db=store.db if settings.database == ":memory:" else None,
+            )
+            self.connectors = {
+                connector.name: connector(self.transport, upstream_oauth) if connector is SamokatConnector
+                else connector(self.transport) for connector in CONNECTOR_TYPES
+            }
+        else:
+            self.connectors = dict(connectors)
         self._failures: dict[str, int] = {}
         self._open_until: dict[str, float] = {}
 

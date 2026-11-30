@@ -12,6 +12,16 @@ domains:
   megamarket.ru: RU
   lamoda.ru: RU
   detmir.ru: RU
+  samokat.ru: RU
+  ai.samokat.ru: RU
+  auth.samokat.ru: RU
+  vkusvill.ru: RU
+  mcp.vkusvill.ru: RU
+  lavka.yandex.ru: RU
+  online.metro-cc.ru: RU
+  metro-cc.ru: RU
+  magnit.ru: RU
+  lenta.com: RU
   4pda.to: RU
   forum.ixbt.com: RU
   reddit.com: EU
@@ -32,8 +42,15 @@ marketplaces:
   megamarket: megamarket.ru
   lamoda: lamoda.ru
   detsky_mir: detmir.ru
+  samokat: samokat.ru
+  vkusvill: vkusvill.ru
+  yandex_lavka: lavka.yandex.ru
+  lenta: lenta.com
+  magnit: magnit.ru
+  metro: online.metro-cc.ru
 review_domains: [4pda.to, forum.ixbt.com, reddit.com, youtube.com]
 enabled_marketplaces: [ozon, avito, yandex_market, wildberries, aliexpress, dns, citilink, megamarket, lamoda, detsky_mir]
+grocery_marketplaces: [samokat, vkusvill, yandex_lavka, lenta, magnit, metro]
 native_search_marketplaces: [avito, yandex_market]
 # Anonymous browser checks are explicitly authorized. Content still follows robots.
 # Protocol paths are used only to complete the site's own computational challenge.

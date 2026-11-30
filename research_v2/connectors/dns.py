@@ -287,7 +287,8 @@ def _jsonld(soup, card_url=None):
 def _failure_status(code) -> OutcomeStatus:
     if "timeout" in code or "timed_out" in code or code == "http_408":
         return "timeout"
-    if code in {"http_401", "http_403", "http_407", "http_429", "http_451", "authentication_required"} or any(
+    if code in {"http_401", "http_403", "http_407", "http_429", "http_451", "authentication_required",
+                "samokat_token_expired"} or any(
         marker in code for marker in ("challenge", "captcha", "blocked", "qrator", "policy_denied")
     ):
         return "blocked"
@@ -305,7 +306,50 @@ def _capture_error(capture, soup):
     return blocked_reason(status, title, soup.get_text(" ", strip=True))
 
 
-class _CdpMarketplaceConnector(MarketplaceConnector):
+class _ListingConnector(MarketplaceConnector):
+    def _normalize(self, listings, model, status):
+        products, offers = [], []
+        for row in listings:
+            match_name = row.title
+            if row.brand and not normalize(row.title).startswith(normalize(row.brand)):
+                match_name = f"{row.brand} {row.title}"
+            if model and not product_matches(model, match_name):
+                continue
+            product, offer = make_product_and_offer(
+                self.name, row.url, row.title, row.price, model=model, brand=row.brand, seller=row.seller,
+                condition=row.condition, availability=row.availability, original_price=row.original_price,
+                conditional_price=row.conditional_price, rating=row.rating, reviews_count=row.reviews_count,
+                image_url=row.image_url, sku=row.sku, specifications=row.specifications,
+                price_conditions=row.price_conditions, variants={"sizes": " | ".join(row.sizes)} if row.sizes else None,
+                http_status=status if isinstance(status, int) else None,
+            )
+            product.variants = row.sizes
+            products.append(product)
+            offers.append(offer)
+        return products, offers
+
+    def _search_result(
+        self, started, *, model, limit, listings=(), status=None, error=None, fallback_used=False, warnings=(),
+    ):
+        products, offers = self._normalize(listings, model, status)
+        products, offers = self._filter_and_dedupe(products, offers, model=model, limit=limit)
+        outcome = SourceOutcome(
+            source=self.name, status=_failure_status(error) if error else "ok", offers_returned=len(offers),
+            elapsed_ms=int((monotonic() - started) * 1000), error_code=error, fallback_used=fallback_used,
+            detail=error or ("no_matching_available_priced_offers" if not offers else None), warnings=list(warnings),
+        )
+        errors = [{"source": self.name, "error": error}] if error else []
+        return ConnectorSearchResult(products, offers, outcome.as_dict(), errors)
+
+    def _card_result(self, listings, model, status, error=None):
+        products, offers = self._normalize(listings, model, status)
+        return ConnectorCardResult(
+            products=products, offers=offers,
+            error=error or (None if products else "model_mismatch" if listings else "product_not_found"),
+        )
+
+
+class _CdpMarketplaceConnector(_ListingConnector):
     origin: str
     product_path: str
     search_path: str
@@ -342,6 +386,9 @@ class _CdpMarketplaceConnector(MarketplaceConnector):
 
     def _listing_key(self, url):
         return url
+
+    def _merge_listing(self, current, observed):
+        current.fill_missing(observed)
 
     def _structured(self, soup, capture, card_url):
         yield from _jsonld(soup, card_url)
@@ -432,45 +479,11 @@ class _CdpMarketplaceConnector(MarketplaceConnector):
                         row.image_url = None
                 key = card_url or self._listing_key(url)
                 if key in listings:
-                    listings[key].fill_missing(row)
+                    self._merge_listing(listings[key], row)
                 else:
                     row.url = url
                     listings[key] = row
         return list(listings.values())
-
-    def _normalize(self, listings, model, status):
-        products, offers = [], []
-        for row in listings:
-            match_name = row.title
-            if row.brand and not normalize(row.title).startswith(normalize(row.brand)):
-                match_name = f"{row.brand} {row.title}"
-            if model and not product_matches(model, match_name):
-                continue
-            product, offer = make_product_and_offer(
-                self.name, row.url, row.title, row.price, model=model, brand=row.brand, seller=row.seller,
-                condition=row.condition, availability=row.availability, original_price=row.original_price,
-                conditional_price=row.conditional_price, rating=row.rating, reviews_count=row.reviews_count,
-                image_url=row.image_url, sku=row.sku, specifications=row.specifications,
-                price_conditions=row.price_conditions, variants={"sizes": " | ".join(row.sizes)} if row.sizes else None,
-                http_status=status if isinstance(status, int) else None,
-            )
-            product.variants = row.sizes
-            products.append(product)
-            offers.append(offer)
-        return products, offers
-
-    def _search_result(
-        self, started, *, model, limit, listings=(), status=None, error=None, fallback_used=False, warnings=(),
-    ):
-        products, offers = self._normalize(listings, model, status)
-        products, offers = self._filter_and_dedupe(products, offers, model=model, limit=limit)
-        outcome = SourceOutcome(
-            source=self.name, status=_failure_status(error) if error else "ok", offers_returned=len(offers),
-            elapsed_ms=int((monotonic() - started) * 1000), error_code=error, fallback_used=fallback_used,
-            detail=error or ("no_matching_available_priced_offers" if not offers else None), warnings=list(warnings),
-        )
-        errors = [{"source": self.name, "error": error}] if error else []
-        return ConnectorSearchResult(products, offers, outcome.as_dict(), errors)
 
     async def _capture(self, url, *, is_card=False):
         try:
@@ -498,13 +511,6 @@ class _CdpMarketplaceConnector(MarketplaceConnector):
         url = self.origin + self.search_path + "?" + urlencode({self.search_parameter: query})
         listings, status, error = await self._capture(url)
         return self._search_result(started, model=model, limit=limit, listings=listings, status=status, error=error)
-
-    def _card_result(self, listings, model, status, error=None):
-        products, offers = self._normalize(listings, model, status)
-        return ConnectorCardResult(
-            products=products, offers=offers,
-            error=error or (None if products else "model_mismatch" if listings else "product_not_found"),
-        )
 
     async def get_card(self, url_or_sku, *, model=None):
         url = self._card_url(url_or_sku)

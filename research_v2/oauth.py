@@ -19,6 +19,7 @@ from .auth import RESOURCE_METADATA_PATH, token_digest
 
 SCOPE = "research:read"
 CODE_TTL = 5 * 60
+FORM_TTL = 15 * 60
 ACCESS_TTL = 30 * 24 * 60 * 60
 REFRESH_TTL = 90 * 24 * 60 * 60
 GRANT_TYPES = ["authorization_code", "refresh_token"]
@@ -237,11 +238,11 @@ class OAuthServer:
             self.pending.popitem(last=False)
         csrf = secrets.token_urlsafe(32)
         flow = Authorization(client_id, client["client_name"], redirect, challenge, resource, state, browser,
-                             now + CODE_TTL)
+                             now + FORM_TTL)
         self.pending[csrf] = flow
         response = self.form(flow, csrf)
         response.set_cookie(
-            CSRF_COOKIE, browser, max_age=CODE_TTL, secure=resource.startswith("https://"),
+            CSRF_COOKIE, browser, max_age=FORM_TTL, secure=resource.startswith("https://"),
             httponly=True, samesite="lax", path="/oauth/authorize",
         )
         return response
@@ -263,7 +264,7 @@ class OAuthServer:
             or flow.resource != self.base_url(request.scope) + "/mcp"
         ):
             return oauth_error("invalid_request", "Expired or invalid authorization form.")
-        token_label = self.registry.verify(data.get("api_token", ""))
+        token_label = self.registry.verify(data.get("api_token", "").strip())
         if token_label is None:
             return self.form(flow, csrf, invalid_token=True)
         self.pending.pop(csrf)
@@ -324,8 +325,12 @@ input, button {{ font: inherit; padding: .65rem; }}
             status_code=400 if invalid_token else 200,
             headers={
                 **SENSITIVE_HEADERS,
-                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; "
-                "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+                # Omit form-action: Chromium/WebKit enforce it on 302 redirect hops after POST,
+                # which blocks OAuth callbacks to the client's redirect_uri.
+                "Content-Security-Policy": (
+                    "default-src 'none'; style-src 'unsafe-inline'; "
+                    "frame-ancestors 'none'; base-uri 'none'"
+                ),
             },
         )
 

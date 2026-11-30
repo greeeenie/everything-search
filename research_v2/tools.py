@@ -31,7 +31,10 @@ def register_tools(mcp):
         """Find public product offers. Exact model prevents merging adjacent models.
 
         Choose wildberries, ozon, yandex_market, avito, aliexpress, dns, citilink,
-        megamarket, lamoda, detsky_mir or explicit shop domains.
+        megamarket, lamoda, detsky_mir, samokat, vkusvill, yandex_lavka, lenta, magnit,
+        metro or explicit shop domains. Pass ["groceries"] for the six grocery sources
+        or ["all"] for all marketplaces. VkusVill is anonymous. Connect Samokat
+        at /integrations/samokat/connect to include its catalog.
         Offers require verified in-stock availability, a positive price and currency.
         Pass delivery city. Discovery candidates are diagnostic sources.
         """
@@ -60,6 +63,7 @@ def register_tools(mcp):
     ) -> dict[str, Any]:
         """Compare exact-model offers by currency, condition and variants.
 
+        Pass marketplaces=["groceries"] for grocery stores or ["all"] for all marketplaces.
         Offers require verified in-stock availability, a positive price and currency.
         best_offer ranks public totals with confirmed city delivery.
         best_price_offer and best_conditional_offer compare listed prices.

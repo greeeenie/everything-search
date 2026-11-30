@@ -28,6 +28,14 @@ URLS = {
     "lamoda": "https://www.lamoda.ru/p/mp002xw12345/",
     "detsky_mir": "https://www.detmir.ru/product/index/id/123/",
 }
+GROCERY_URLS = {
+    "samokat": "https://samokat.ru/product/milk",
+    "vkusvill": "https://vkusvill.ru/goods/moloko-123/",
+    "yandex_lavka": "https://lavka.yandex.ru/good/moloko",
+    "lenta": "https://lenta.com/product/moloko-123/",
+    "magnit": "https://magnit.ru/product/123-moloko/",
+    "metro": "https://online.metro-cc.ru/products/moloko/",
+}
 
 
 def listing(source, price=None, *, title=MODEL, model=MODEL, url=None, **kwargs):
@@ -48,9 +56,10 @@ def hub(settings, store):
     return NativeMarketplaceHub(settings, store, transport=transport)
 
 
-def test_registry_routes_all_ten_sources(hub):
-    assert hub.known_marketplaces == set(URLS)
-    for source, url in URLS.items():
+def test_registry_routes_all_sixteen_sources(hub):
+    urls = URLS | GROCERY_URLS
+    assert hub.known_marketplaces == set(urls)
+    for source, url in urls.items():
         assert hub.connector_for_url(url) is hub.connectors[source]
         assert hub.connectors[source].transport is hub.transport
     assert hub.connector_for_url("https://ozon.ru.example.com/product/123") is None
@@ -333,7 +342,7 @@ async def test_diagnose_egress_includes_native_cdp_health(hub):
     result = await engine.diagnose_egress()
     assert result["distinct_ips"]
     assert result["marketplace_hub"] == {
-        "status": "ok", "engine": "native", "connectors": sorted(URLS),
+        "status": "ok", "engine": "native", "connectors": sorted(URLS | GROCERY_URLS),
         "cdp": {"reachable": True, "browser": "Chromium"}, "breakers": {},
     }
     hub.transport.cdp_health.return_value = {"reachable": False}

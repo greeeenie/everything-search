@@ -3,7 +3,7 @@ from collections import defaultdict
 from decimal import Decimal
 import json
 
-from .config import Settings
+from .config import GROCERY_MARKETPLACES, Settings
 from .connectors import NativeMarketplaceHub
 from .discovery import Discovery, canonical_url
 from .fetching import Fetcher
@@ -16,7 +16,13 @@ from .shopping import (
 from .store import Store
 
 
-MARKETPLACE_ALIASES = {"wb": "wildberries", "yandex": "yandex_market", "detmir": "detsky_mir"}
+MARKETPLACE_ALIASES = {
+    "wb": "wildberries", "yandex": "yandex_market", "detmir": "detsky_mir",
+    "lavka": "yandex_lavka", "vv": "vkusvill", "самокат": "samokat", "вкусвилл": "vkusvill",
+    "лавка": "yandex_lavka", "лента": "lenta", "магнит": "magnit", "метро": "metro",
+}
+GROCERY_ALIASES = {"groceries", "grocery", "food", "продукты"}
+MAX_MARKETPLACES = 20
 FALLBACK_SOURCES = {"avito", "ozon", "yandex_market"}
 FALLBACK_STATUSES = {"blocked", "timeout", "error", "unhealthy"}
 
@@ -107,13 +113,29 @@ class Engine:
         names = marketplaces or self.settings.enabled_marketplaces or list(self.settings.marketplaces)
         if not names and self.marketplace_hub is not None:
             names = sorted(self.marketplace_hub.known_marketplaces)
-        if len(names) > 12:
-            raise ValueError("At most twelve marketplaces")
-        targets = []
+        expanded = []
         for name in names:
+            name = name.strip().casefold()
+            if name in GROCERY_ALIASES:
+                expanded.extend(self.settings.grocery_marketplaces or GROCERY_MARKETPLACES)
+            elif name == "all":
+                known = sorted(self.marketplace_hub.known_marketplaces) if self.marketplace_hub else []
+                all_names = dict.fromkeys([*self.settings.marketplaces, *MARKETPLACE_DOMAINS, *known])
+                expanded.extend(list(all_names)[:MAX_MARKETPLACES])
+            else:
+                expanded.append(name)
+        targets = []
+        seen = set()
+        for name in expanded:
             source = MARKETPLACE_ALIASES.get(name, name)
-            domain = self.settings.marketplaces.get(name, MARKETPLACE_DOMAINS.get(source, name))
-            targets.append((source, domain))
+            if source not in seen:
+                seen.add(source)
+                domain = self.settings.marketplaces.get(source, self.settings.marketplaces.get(
+                    name, MARKETPLACE_DOMAINS.get(source, name),
+                ))
+                targets.append((source, domain))
+        if len(targets) > MAX_MARKETPLACES:
+            raise ValueError(f"At most {MAX_MARKETPLACES} marketplaces")
         return targets
 
     async def search_products(

@@ -20,6 +20,7 @@ from starlette.routing import Route
 
 import community_sources
 
+from .config import GROCERY_MARKETPLACES
 from .engine import get_engine
 from .tools import Limit, Region
 
@@ -237,7 +238,7 @@ def read_skill():
     raise FileNotFoundError("docs/SKILL.md was not included in this deployment.")
 
 
-def api_routes(settings, base_url, *, auth_mode: Literal["token", "none"] = "token"):
+def api_routes(settings, base_url, *, auth_mode: Literal["token", "none"] = "token", samokat_oauth=None):
     auth_help = (
         "Use a Bearer token or X-API-Key for REST calls."
         if auth_mode == "token" else "MCP and REST calls are accepted without a gateway token."
@@ -250,7 +251,10 @@ def api_routes(settings, base_url, *, auth_mode: Literal["token", "none"] = "tok
             "version": VERSION,
             "auth": auth_mode,
             "marketplaces": settings.enabled_marketplaces or list(settings.marketplaces),
+            "grocery_marketplaces": settings.grocery_marketplaces or list(GROCERY_MARKETPLACES),
         }
+        if samokat_oauth is not None:
+            result["samokat_oauth_connected"] = samokat_oauth.connected(samokat_oauth.current_token())
         if request.query_params.get("quick") != "1":
             result["egress"] = await get_engine().diagnose_egress()
         return JSONResponse(result)

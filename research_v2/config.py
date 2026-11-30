@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+GROCERY_MARKETPLACES = ("samokat", "vkusvill", "yandex_lavka", "lenta", "magnit", "metro")
 
 
 @dataclass
@@ -17,6 +18,7 @@ class Settings:
     default_region: str = "EU"
     marketplaces: dict[str, str] = field(default_factory=dict)
     enabled_marketplaces: list[str] = field(default_factory=list)
+    grocery_marketplaces: list[str] = field(default_factory=list)
     native_search_marketplaces: list[str] = field(default_factory=list)
     automatic_challenges: dict[str, dict] = field(default_factory=dict)
     browser_timeout: float = 30

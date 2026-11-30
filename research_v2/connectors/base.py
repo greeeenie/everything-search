@@ -90,13 +90,29 @@ class ConnectorTransport:
         timeout: float = 12,
     ) -> httpx.Response:
         """Perform one bounded, regional GET pinned to the validated DNS address."""
+        return await self._http("GET", url, region=region, headers=headers, params=params, timeout=timeout)
+
+    async def http_post(
+        self,
+        url: str,
+        *,
+        region: Region = "RU",
+        headers: Mapping[str, str] | None = None,
+        json: dict | None = None,
+        data: Mapping[str, str] | None = None,
+        timeout: float = 12,
+    ) -> httpx.Response:
+        """POST JSON or form data through the same pinned regional transport as GET."""
+        return await self._http("POST", url, region=region, headers=headers, timeout=timeout, json=json, data=data)
+
+    async def _http(self, method, url, *, region, headers, timeout, params=None, json=None, data=None):
         parsed, host = validate_url(url)
         if any(host_matches(host, domain) for domain in self.settings.blocked_domains):
             raise AccessError("source_policy_denied")
         selected = self.router.choose(url, region)
         request_headers = httpx.Headers(MARKETPLACE_HEADERS)
         request_headers.update(headers or {})
-        original = httpx.Request("GET", url)
+        original = httpx.Request(method, url)
         request_headers["Host"] = original.url.netloc.decode("ascii")
         if params is not None:
             original.url = original.url.copy_merge_params(params)
@@ -112,9 +128,19 @@ class ConnectorTransport:
                     follow_redirects=False,
                 ) as client:
                     async with client.stream(
-                        "GET", pinned, headers=request_headers, extensions={"sni_hostname": host},
+                        method, pinned, headers=request_headers, json=json, data=data,
+                        extensions={"sni_hostname": host},
                     ) as response:
-                        content = await self._read(response, self.settings.max_bytes)
+                        is_rpc_event_stream = (
+                            json is not None and json.get("jsonrpc") == "2.0"
+                            and response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                            == "text/event-stream"
+                            and response.is_success
+                        )
+                        if is_rpc_event_stream:
+                            content = await self._read_rpc_events(response, self.settings.max_bytes, json.get("id"))
+                        else:
+                            content = await self._read(response, self.settings.max_bytes)
                         response_headers = response.headers.copy()
                         for key in ("content-encoding", "content-length", "transfer-encoding"):
                             response_headers.pop(key, None)
@@ -125,6 +151,28 @@ class ConnectorTransport:
             raise AccessError("timeout") from None
         except httpx.RequestError:
             raise AccessError("ru_egress_unavailable" if selected == "RU" else "network_error") from None
+
+    @staticmethod
+    async def _read_rpc_events(response, limit, request_id):
+        if request_id is None:  # Notifications have no JSON-RPC response.
+            return b""
+        body, pending = bytearray(), bytearray()
+        async for chunk in response.aiter_bytes():
+            if len(body) + len(chunk) > limit:
+                raise AccessError("response_too_large")
+            body.extend(chunk)
+            pending.extend(chunk)
+            lines = pending.split(b"\n")
+            pending = lines.pop()
+            for line in lines:
+                if line.startswith(b"data:"):
+                    try:
+                        message = json.loads(line[5:])
+                    except (ValueError, RecursionError):
+                        continue
+                    if isinstance(message, dict) and message.get("id") == request_id:
+                        return bytes(line[5:].strip())
+        return bytes(body)
 
     @staticmethod
     async def _read(response: httpx.Response, limit: int) -> bytes:

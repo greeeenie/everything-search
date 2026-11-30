@@ -129,6 +129,9 @@ async def test_oauth_authorization_code_and_refresh_flow(settings, method):
         assert invalid_redirect.status_code == 400
         page = await client.get("/oauth/authorize", params=authorize_params)
         assert page.status_code == 200
+        csp = page.headers["content-security-policy"]
+        assert "default-src 'none'" in csp and "frame-ancestors 'none'" in csp and "base-uri 'none'" in csp
+        assert "form-action" not in csp
         assert "&lt;MCP Client&gt;" in page.text and "<MCP Client>" not in page.text
         csrf = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
         form = {"csrf_token": csrf, "client_id": client_id, "redirect_uri": REDIRECT}
@@ -138,7 +141,7 @@ async def test_oauth_authorization_code_and_refresh_flow(settings, method):
         invalid = await client.post("/oauth/authorize", data={**form, "api_token": "wrong"})
         assert invalid.status_code == 400
         assert "Invalid API token" in invalid.text
-        approval = await client.post("/oauth/authorize", data={**form, "api_token": "tok1"})
+        approval = await client.post("/oauth/authorize", data={**form, "api_token": " tok1 \n"})
         assert approval.status_code == 302
         callback = parse_qs(urlsplit(approval.headers["location"]).query)
         assert callback["source"] == ["research"]

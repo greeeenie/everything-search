@@ -584,9 +584,40 @@ class DetmirAdapter(MarketplaceAdapter):
     offer_path = r"/product/index/id/\d+(?:/|$)"
 
 
+class SamokatAdapter(MarketplaceAdapter):
+    name, domain = "samokat", "samokat.ru"
+    offer_path = r"/product/[^/]+"
+
+
+class VkusVillAdapter(MarketplaceAdapter):
+    name, domain = "vkusvill", "vkusvill.ru"
+    offer_path = r"/goods/[^/]+"
+
+
+class YandexLavkaAdapter(MarketplaceAdapter):
+    name, domain = "yandex_lavka", "lavka.yandex.ru"
+    offer_path = r"/good/[^/]+"
+
+
+class LentaAdapter(MarketplaceAdapter):
+    name, domain = "lenta", "lenta.com"
+    offer_path = r"/product/[^/]+"
+
+
+class MagnitAdapter(MarketplaceAdapter):
+    name, domain = "magnit", "magnit.ru"
+    offer_path = r"/product/\d+(?:-[^/]+)?"
+
+
+class MetroAdapter(MarketplaceAdapter):
+    name, domain = "metro", "online.metro-cc.ru"
+    offer_path = r"/products/[^/]+"
+
+
 ADAPTERS = [
     OzonAdapter(), AvitoAdapter(), YandexMarketAdapter(), WildberriesAdapter(), AliExpressAdapter(),
     DnsAdapter(), CitilinkAdapter(), MegamarketAdapter(), LamodaAdapter(), DetmirAdapter(),
+    SamokatAdapter(), VkusVillAdapter(), YandexLavkaAdapter(), LentaAdapter(), MagnitAdapter(), MetroAdapter(),
 ]
 MARKETPLACE_DOMAINS = {adapter.name: adapter.domain for adapter in ADAPTERS}
 
