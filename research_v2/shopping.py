@@ -614,10 +614,16 @@ class MetroAdapter(MarketplaceAdapter):
     offer_path = r"/products/[^/]+"
 
 
+class FixPriceAdapter(MarketplaceAdapter):
+    name, domain = "fix_price", "fix-price.com"
+    offer_path = r"/catalog/(?:[^/]+/)*p-\d+"
+
+
 ADAPTERS = [
     OzonAdapter(), AvitoAdapter(), YandexMarketAdapter(), WildberriesAdapter(), AliExpressAdapter(),
     DnsAdapter(), CitilinkAdapter(), MegamarketAdapter(), LamodaAdapter(), DetmirAdapter(),
     SamokatAdapter(), VkusVillAdapter(), YandexLavkaAdapter(), LentaAdapter(), MagnitAdapter(), MetroAdapter(),
+    FixPriceAdapter(),
 ]
 MARKETPLACE_DOMAINS = {adapter.name: adapter.domain for adapter in ADAPTERS}
 

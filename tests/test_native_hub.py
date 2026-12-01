@@ -35,6 +35,7 @@ GROCERY_URLS = {
     "lenta": "https://lenta.com/product/moloko-123/",
     "magnit": "https://magnit.ru/product/123-moloko/",
     "metro": "https://online.metro-cc.ru/products/moloko/",
+    "fix_price": "https://fix-price.com/catalog/napitki/p-1234567-moloko",
 }
 
 
@@ -56,7 +57,7 @@ def hub(settings, store):
     return NativeMarketplaceHub(settings, store, transport=transport)
 
 
-def test_registry_routes_all_sixteen_sources(hub):
+def test_registry_routes_all_seventeen_sources(hub):
     urls = URLS | GROCERY_URLS
     assert hub.known_marketplaces == set(urls)
     for source, url in urls.items():
@@ -69,6 +70,15 @@ def test_registry_routes_all_sixteen_sources(hub):
     }
     empty = NativeMarketplaceHub(hub.settings, hub.store, connectors={})
     assert empty.known_marketplaces == set()
+
+
+@pytest.mark.parametrize("alias", ["fixprice", "FIX-PRICE", "Фикспрайс", "фикс прайс", "фикс-прайс"])
+def test_fix_price_engine_alias_and_group(hub, alias):
+    engine = Engine(hub.settings, hub.store, marketplace_hub=hub)
+    target = ("fix_price", "fix-price.com")
+    assert engine._shop_targets([alias, "fix_price"]) == [target]
+    assert target in engine._shop_targets(["groceries"])
+    assert target in engine._shop_targets(["all"])
 
 
 def test_engine_enables_native_connectors_for_configured_runtime(settings, store, monkeypatch):

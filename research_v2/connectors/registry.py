@@ -11,6 +11,7 @@ from .base import ConnectorSearchResult, ConnectorTransport, MarketplaceConnecto
 from .citilink import CitilinkConnector
 from .detmir import DetmirConnector
 from .dns import DnsConnector
+from .fix_price import FixPriceConnector
 from .lamoda import LamodaConnector
 from .lenta import LentaConnector
 from .magnit import MagnitConnector
@@ -38,6 +39,7 @@ CONNECTOR_TYPES = (
     WildberriesConnector, OzonConnector, YandexMarketConnector, AvitoConnector, AliExpressConnector,
     DnsConnector, CitilinkConnector, MegamarketConnector, LamodaConnector, DetmirConnector,
     SamokatConnector, VkusVillConnector, YandexLavkaConnector, LentaConnector, MagnitConnector, MetroConnector,
+    FixPriceConnector,
 )
 BREAKER_FAILURES = {"blocked", "timeout", "error"}
 SEARCH_TIMEOUT = 45

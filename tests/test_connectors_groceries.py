@@ -12,9 +12,12 @@ import httpx
 import pytest
 
 import server
+from research_v2 import api
 from research_v2.auth import gateway_app
 from research_v2.config import GROCERY_MARKETPLACES, Settings
 from research_v2.connectors import ConnectorTransport, NativeMarketplaceHub
+from research_v2.connectors import fix_price
+from research_v2.connectors.fix_price import FixPriceConnector, _parse_nuxt_state
 from research_v2.connectors.lenta import LentaConnector
 from research_v2.connectors.magnit import MagnitConnector
 from research_v2.connectors.metro import MetroConnector
@@ -285,6 +288,236 @@ async def test_metro_search_and_card(settings, source):
         assert transport.cdp_fetch.call_args.kwargs["capture_json_patterns"] == ["supergraph.metro-cc.ru/graphql"]
     else:
         transport.cdp_fetch.assert_not_awaited()
+
+
+FIX_PRICE_CARD = "https://fix-price.com/catalog/krasota-i-zdorove/p-3220758-shampun"
+FIX_PRICE_IMAGE = "https://img.fix-price.com/shampun.jpg"
+
+
+def fix_price_page(state, parameters="", arguments=""):
+    return f"<script>window.__NUXT__=(function({parameters}){{return {state}}}({arguments}));</script>"
+
+
+def test_fix_price_nuxt_literal_types_and_variable_substitution():
+    script = (
+        r"""window.__NUXT__=(function(a,b,$c,d){return """
+        r"""{state:[a,{price:-9.9e1,active:b,none:null,missing:void 0,other:undefined},$c,d],"""
+        r"""'1':'single\'quote',2:"\\\/\u0410\ud83d\udecd"};})"""
+        r"""("Шампунь \"HAIR+\"\nновинка",false,["99.00",true],{nested:{path:"catalog\u002Fp-1"}});"""
+    )
+    assert _parse_nuxt_state(script) == {
+        "state": [
+            'Шампунь "HAIR+"\nновинка',
+            {"price": -99, "active": False, "none": None, "missing": None, "other": None},
+            ["99.00", True], {"nested": {"path": "catalog/p-1"}},
+        ],
+        "1": "single'quote",
+        "2": "\\/А🛍",
+    }
+
+
+@pytest.mark.parametrize("script", [
+    "window.__NUXT__=(function(){return {data:alert(1)}}());",
+    "window.__NUXT__=(function(a){globalThis.changed=true;return {data:a}}(1));",
+    "window.__NUXT__=(function(a){return {data:a}}({x:globalThis}));",
+    "window.__NUXT__=(function(a,a){return {data:a}}(1,2));",
+    "window.__NUXT__=(function(a){return {data:a}}());",
+    "window.__NUXT__=(function(){return {data:a}}());",
+    "window.__NUXT__=(function(){return {data:1+2}}());",
+    "window.__NUXT__=(function(){return {data:1}}());otherCode();",
+    r'window.__NUXT__=(function(){return {data:"\u123X"}}());',
+    "window.__NUXT__=(function(){return {data:" + "1" * 130 + "}}());",
+])
+def test_fix_price_nuxt_rejects_nonliteral_and_malformed_input(script):
+    assert _parse_nuxt_state(script) is None
+
+
+def test_fix_price_nuxt_bounds_script_depth_and_expanded_values(monkeypatch):
+    script = "window.__NUXT__=(function(a){return [a,a,a,a]}([1,2,3]));"
+    monkeypatch.setattr(fix_price, "_MAX_SCRIPT", len(script) - 1)
+    assert _parse_nuxt_state(script) is None
+    monkeypatch.setattr(fix_price, "_MAX_SCRIPT", 1000)
+    monkeypatch.setattr(fix_price, "_MAX_DEPTH", 2)
+    assert _parse_nuxt_state("window.__NUXT__=(function(){return [[[1]]]}());") is None
+    monkeypatch.setattr(fix_price, "_MAX_VALUES", 16)
+    assert _parse_nuxt_state(script) is None
+    assert _parse_nuxt_state("window.__NUXT__=(function(a){return [a]}([1,2,3]));") == [[1, 2, 3]]
+
+
+async def test_fix_price_search_and_card_over_http(settings):
+    state = (
+        r'''{state:{catalog:{products:[{id:3220758,title:"Шампунь \"HAIR+\"",sku:"3220758",'''
+        r'''url:"krasota-i-zdorove\u002Fp-3220758-shampun",image:{src:img,title:empty},'''
+        r'''price:regular,specialPrice:{price:"90",activeTo:"2999-12-31"},active:yes,'''
+        r'''brand:{id:152,title:brand},feedback:{rating:4.8,ratings:{count:12},reviews:{count:3}}},'''
+        r'''{id:3220403,title:"Шампунь 515 мл",url:"/catalog/krasota-i-zdorove/p-3220403-shampun",'''
+        r'''price:regular,specialPrice:{price:empty},availabilityType:"primary"},'''
+        r'''{id:3220404,title:"Шампунь 600 мл",url:"https://fix-price.com/catalog/a/b/p-3220404-shampun",'''
+        r'''price:regular,specialPrice:{price:"100"},active:yes},'''
+        r'''{id:3220405,title:"Шампунь 400 мл",url:"/catalog/a/p-3220405-shampun",'''
+        r'''price:regular,active:no,availabilityType:"primary"},'''
+        r'''{id:3220406,title:"Сторонний товар",url:"https://fix-price.com.example.com/catalog/a/p-3220406",'''
+        r'''price:regular,active:yes}]}}}'''
+    )
+    parameters = "empty,regular,yes,no,img,brand"
+    arguments = r'null,"99.00",true,false,"https:\u002F\u002Fimg.fix-price.com\u002Fshampun.jpg","Floresan"'
+    card = (
+        r'''{state:{catalog:{recommendation:{product:{id:1,title:"Другой товар",price:"1"}},'''
+        r'''product:{id:3220758,sku:"3220758",title:"Шампунь \"HAIR+\"",price:regular,'''
+        r'''specialPrice:{price:"90"},active:yes,description:"<p>Для волос.</p>\n<p>400 мл.</p>",'''
+        r'''images:[{src:img}],properties:[{title:"Страна производства",value:"Россия"}],'''
+        r'''extraDescriptions:[{alias:"composition",value:"<b>Вода,</b> ароматизатор"}]}}}}'''
+    )
+
+    def handler(request):
+        assert request.headers["host"] == "fix-price.com"
+        if request.url.path == "/search":
+            assert request.url.params["q"] == 'шампунь + "HAIR"'
+            return httpx.Response(200, text=fix_price_page(state, parameters, arguments))
+        assert request.url.path == urlsplit(FIX_PRICE_CARD).path
+        return httpx.Response(200, text=fix_price_page(card, parameters, arguments))
+
+    transport = transport_for(settings, handler)
+    transport.cdp_fetch = AsyncMock()
+    connector = FixPriceConnector(transport)
+    result = await connector.search('шампунь + "HAIR"')
+    assert [offer.sku for offer in result.offers] == ["3220758", "3220403", "3220404"]
+    offer, regular, above_regular = result.offers
+    assert offer.url == FIX_PRICE_CARD and offer.image_url == FIX_PRICE_IMAGE
+    assert offer.title == 'Шампунь "HAIR+"' and result.products[0].brand == "Floresan"
+    assert (offer.rating, offer.reviews_count, offer.availability) == (4.8, 3, "in_stock")
+    assert (offer.price, offer.conditional_price, offer.price_scope) == (Decimal("99.00"), Decimal("90"), "public")
+    assert offer.price_conditions == ["fix_price_card"] and offer.original_price is None
+    for public in (regular, above_regular):
+        assert public.price == Decimal("99.00") and public.conditional_price is None and not public.price_conditions
+    assert regular.url == "https://fix-price.com/catalog/krasota-i-zdorove/p-3220403-shampun"
+    assert above_regular.url == "https://fix-price.com/catalog/a/b/p-3220404-shampun"
+    assert result.outcome["fallback_used"] is False
+
+    details = await connector.get_card(FIX_PRICE_CARD)
+    assert details.error is None and len(details.products) == 1
+    assert details.products[0].specifications == {
+        "description": "Для волос. 400 мл.",
+        "Страна производства": "Россия",
+        "composition": "Вода, ароматизатор",
+    }
+    assert details.offers[0].image_url == FIX_PRICE_IMAGE
+    assert details.offers[0].price == Decimal("99.00")
+    assert details.offers[0].conditional_price == Decimal("90")
+    transport.cdp_fetch.assert_not_awaited()
+
+
+@pytest.mark.parametrize("stock", ["active:flag", "inStock:flag", "isAvailable:0", "stocks:0"])
+async def test_fix_price_filters_explicit_stock_markers_without_browser(settings, stock):
+    item = (
+        '{id:3220758,title:"Шампунь",url:"/catalog/krasota-i-zdorove/p-3220758-shampun",'
+        'price:"99.00",availabilityType:"primary",' + stock + "}"
+    )
+    transport = transport_for(settings, lambda request: httpx.Response(
+        200, text=fix_price_page("{products:[" + item + "],product:" + item + "}", "flag", "false"),
+    ))
+    transport.cdp_fetch = AsyncMock()
+    connector = FixPriceConnector(transport)
+    search = await connector.search("шампунь")
+    assert not search.offers and search.outcome["status"] == "ok" and search.outcome["fallback_used"] is False
+    card = await connector.get_card(FIX_PRICE_CARD)
+    assert card.offers[0].availability == "out_of_stock"
+    transport.cdp_fetch.assert_not_awaited()
+
+
+@pytest.mark.parametrize("special", ["0", "-1", "99", "100", "undefined"])
+async def test_fix_price_requires_positive_card_discount(settings, special):
+    html = fix_price_page(
+        '{products:[{title:"Шампунь",url:"/catalog/a/p-1",price:"99",specialPrice:{price:' + special + "}}]}",
+    )
+    transport = transport_for(settings, lambda request: httpx.Response(200, text=html))
+    result = await FixPriceConnector(transport).search("шампунь")
+    assert result.offers[0].price == Decimal("99")
+    assert result.offers[0].conditional_price is None and not result.offers[0].price_conditions
+
+
+@pytest.mark.parametrize(("http_status", "browser"), [(200, False), (200, True), (503, True)])
+async def test_fix_price_dom_search_and_card_fallback(settings, http_status, browser):
+    path = urlsplit(FIX_PRICE_CARD).path
+    price = '<meta itemprop="price" content="149.00">'
+    search_html = f'<article><a class="product-link" href="{path}">Шампунь</a>{price}</article>'
+    card_html = f"<main><h1>Шампунь</h1>{price}</main>"
+    invalid_state = fix_price_page("{product:someFunction()}")
+
+    def handler(request):
+        html = search_html if request.url.path == "/search" else card_html
+        return httpx.Response(http_status, text=invalid_state if browser else invalid_state + html)
+
+    transport = transport_for(settings, handler)
+    transport.cdp_fetch = AsyncMock(side_effect=[
+        {"html": search_html, "http_status": 200}, {"html": card_html, "http_status": 200},
+    ])
+    connector = FixPriceConnector(transport)
+    search = await connector.search("шампунь")
+    assert search.outcome["fallback_used"] is browser
+    assert search.offers[0].url == FIX_PRICE_CARD and search.offers[0].price == Decimal("149.00")
+    card = await connector.get_card(FIX_PRICE_CARD)
+    assert card.error is None and card.offers[0].sku == "3220758" and card.offers[0].price == Decimal("149.00")
+    if browser:
+        assert [call.kwargs["wait_selector"] for call in transport.cdp_fetch.await_args_list] == [
+            connector.link_selector, "h1",
+        ]
+    else:
+        transport.cdp_fetch.assert_not_awaited()
+
+
+def test_fix_price_shopping_adapter_only_identifies_product_paths():
+    adapter = adapter_for(FIX_PRICE_CARD)
+    assert adapter.name == "fix_price" and adapter.is_offer_url(FIX_PRICE_CARD)
+    assert adapter.is_offer_url("https://fix-price.com/catalog/one/two/p-123-anything")
+    assert not adapter.is_offer_url("https://fix-price.com/search?q=шампунь")
+
+
+async def test_fix_price_nuxt_devalue_mutations_and_leading_dot_float(settings):
+    script = (
+        '<script>window.__NUXT__=(function(a,b){'
+        'a.city="Москва";a.sample=.5;'
+        'return {data:[{products:[{id:3114045,title:"Мыло",sku:"3114045",'
+        'url:"spets-tsena-po-karte\\u002Fp-3114045-mylo",price:"116.00",'
+        'specialPrice:{price:"105"},active:b}]}],meta:a}}({},true));</script>'
+    )
+    transport = transport_for(settings, lambda request: httpx.Response(200, text=script))
+    result = await FixPriceConnector(transport).search("мыло")
+    assert len(result.offers) == 1
+    assert result.offers[0].price == Decimal("116.00")
+    assert result.offers[0].conditional_price == Decimal("105")
+    assert result.offers[0].price_conditions == ["fix_price_card"]
+
+
+async def test_fix_price_native_search_on_no_auth_gateway(settings, monkeypatch):
+    for key in ("RESEARCH_NO_AUTH", "RESEARCH_CONFIG", "RESEARCH_PUBLIC_BASE_URL"):
+        monkeypatch.delenv(key, raising=False)
+    shipping = replace(Settings.load(), database=settings.database, public_base_url="", api_tokens=[])
+    html = fix_price_page(
+        '{products:[{title:"Шампунь",url:"/catalog/a/p-1",price:"99",specialPrice:{price:"90"}}]}',
+    )
+    store = Store(shipping.database)
+    hub = NativeMarketplaceHub(
+        shipping, store, transport=transport_for(settings, lambda request: httpx.Response(200, text=html)),
+    )
+    engine = Engine(shipping, store, marketplace_hub=hub)
+    monkeypatch.setattr(api, "get_engine", lambda: engine)
+    app = gateway_app(server.mcp, shipping, no_auth=True)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8765",
+    ) as client:
+        status = (await client.get("/api/v1/status?quick=1")).json()
+        assert status["auth"] == "none" and "fix_price" in status["grocery_marketplaces"]
+        response = await client.post("/api/v1/products/search", json={
+            "query": "шампунь", "marketplaces": ["фикс-прайс"],
+        })
+    assert response.status_code == 200
+    result = response.json()
+    assert result["source_outcomes"][0]["source"] == "fix_price"
+    offer, = result["offers"]
+    assert offer["marketplace"] == "fix_price" and Decimal(offer["price"]) == Decimal("99")
+    assert Decimal(offer["conditional_price"]) == Decimal("90")
+    assert offer["price_conditions"] == ["fix_price_card"]
 
 
 MAGNIT_ID = "1000014681"
@@ -629,12 +862,15 @@ async def test_samokat_reloads_tools_on_error_and_card_search_fallback_matches_i
 def test_marketplace_groups_aliases_and_default_settings(settings, group, monkeypatch):
     monkeypatch.delenv("RESEARCH_CONFIG", raising=False)
     shipping = Settings.load()
-    assert len(shipping.enabled_marketplaces) == 10 and len(shipping.marketplaces) == 16
+    assert len(shipping.enabled_marketplaces) == 10 and len(shipping.marketplaces) == 17
+    assert shipping.grocery_marketplaces == list(GROCERY_MARKETPLACES)
+    assert shipping.marketplaces["fix_price"] == "fix-price.com"
+    assert shipping.domains["fix-price.com"] == shipping.domains["api.fix-price.com"] == "RU"
     engine = Engine(replace(settings, marketplaces=shipping.marketplaces, enabled_marketplaces=shipping.enabled_marketplaces))
     assert [source for source, _ in engine._shop_targets(None)] == shipping.enabled_marketplaces
     aliases = ["лавка", group, "самокат", "вкусвилл", "VV", "lavka", "лента", "магнит", "метро"]
     assert [source for source, _ in engine._shop_targets(aliases)] == [
-        "yandex_lavka", "vkusvill", "lenta", "magnit", "metro", "samokat",
+        "yandex_lavka", "vkusvill", "lenta", "magnit", "metro", "fix_price", "samokat",
     ]
     assert [source for source, _ in engine._shop_targets(["all"])] == list(shipping.marketplaces)
     engine.settings.grocery_marketplaces = ["metro", "lenta"]

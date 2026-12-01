@@ -27,9 +27,9 @@ Use the configured public HTTPS origin. These examples use `https://search.examp
 
 Запросите API-токен у администратора. В примерах используется `https://search.example.com`. Если сервер развёрнут на другом домене, замените адрес во всех настройках. Храните токен в менеджере секретов клиента или в переменной окружения.
 
-The gateway serves 16 built-in connectors through MCP and REST. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`. Use `marketplaces=["groceries"]` for `samokat`, `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, and `metro`, or `marketplaces=["all"]` for all 16. VkusVill uses its official anonymous MCP endpoint.
+The gateway serves 17 built-in connectors through MCP and REST. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`. Use `marketplaces=["groceries"]` for `samokat`, `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, `metro`, and `fix_price`, or `marketplaces=["all"]` for all 17. VkusVill uses its official anonymous MCP endpoint.
 
-Через MCP и REST доступны 16 площадок. Передайте `marketplaces=["groceries"]` для поиска продуктов или `marketplaces=["all"]` для поиска по всем площадкам. ВкусВилл доступен через анонимный MCP.
+Через MCP и REST доступны 17 площадок. Передайте `marketplaces=["groceries"]` для поиска продуктов или `marketplaces=["all"]` для поиска по всем площадкам. ВкусВилл доступен через анонимный MCP.
 
 ### Samokat catalog OAuth / Подключение каталога Самоката
 

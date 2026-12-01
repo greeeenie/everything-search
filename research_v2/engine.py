@@ -20,6 +20,8 @@ MARKETPLACE_ALIASES = {
     "wb": "wildberries", "yandex": "yandex_market", "detmir": "detsky_mir",
     "lavka": "yandex_lavka", "vv": "vkusvill", "самокат": "samokat", "вкусвилл": "vkusvill",
     "лавка": "yandex_lavka", "лента": "lenta", "магнит": "magnit", "метро": "metro",
+    "fixprice": "fix_price", "fix-price": "fix_price", "фикспрайс": "fix_price",
+    "фикс прайс": "fix_price", "фикс-прайс": "fix_price",
 }
 GROCERY_ALIASES = {"groceries", "grocery", "food", "продукты"}
 MAX_MARKETPLACES = 20

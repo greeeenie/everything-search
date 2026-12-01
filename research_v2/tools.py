@@ -32,7 +32,7 @@ def register_tools(mcp):
 
         Choose wildberries, ozon, yandex_market, avito, aliexpress, dns, citilink,
         megamarket, lamoda, detsky_mir, samokat, vkusvill, yandex_lavka, lenta, magnit,
-        metro or explicit shop domains. Pass ["groceries"] for the six grocery sources
+        metro, fix_price or explicit shop domains. Pass ["groceries"] for grocery sources
         or ["all"] for all marketplaces. VkusVill is anonymous. Connect Samokat
         at /integrations/samokat/connect to include its catalog.
         Offers require verified in-stock availability, a positive price and currency.

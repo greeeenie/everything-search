@@ -22,6 +22,8 @@ domains:
   metro-cc.ru: RU
   magnit.ru: RU
   lenta.com: RU
+  fix-price.com: RU
+  api.fix-price.com: RU
   4pda.to: RU
   forum.ixbt.com: RU
   reddit.com: EU
@@ -48,9 +50,10 @@ marketplaces:
   lenta: lenta.com
   magnit: magnit.ru
   metro: online.metro-cc.ru
+  fix_price: fix-price.com
 review_domains: [4pda.to, forum.ixbt.com, reddit.com, youtube.com]
 enabled_marketplaces: [ozon, avito, yandex_market, wildberries, aliexpress, dns, citilink, megamarket, lamoda, detsky_mir]
-grocery_marketplaces: [vkusvill, yandex_lavka, lenta, magnit, metro]
+grocery_marketplaces: [vkusvill, yandex_lavka, lenta, magnit, metro, fix_price]
 native_search_marketplaces: [avito, yandex_market]
 # Anonymous browser checks are explicitly authorized. Content still follows robots.
 # Protocol paths are used only to complete the site's own computational challenge.

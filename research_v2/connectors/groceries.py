@@ -214,6 +214,9 @@ class GroceryStorefront(_CdpMarketplaceConnector):
             return [], response.status_code, error
         return self._parse(capture, soup, card_url), response.status_code, None
 
+    def _use_http_search(self, rows, result):
+        return bool(result.offers)
+
     async def search(self, query, *, model=None, limit=12, city=None):
         started = monotonic()
         url = self._search_url(query)
@@ -221,7 +224,7 @@ class GroceryStorefront(_CdpMarketplaceConnector):
         if self.fast_http:
             rows, status, error = await self._http_capture(url)
             initial = self._search_result(started, model=model, limit=limit, listings=rows, status=status, error=error)
-            if initial.offers or error in {"source_policy_denied", "ssrf_blocked"}:
+            if self._use_http_search(rows, initial) or error in {"source_policy_denied", "ssrf_blocked"}:
                 return initial
         rows, status, error = await self._capture(url)
         if initial and error in {"browser_worker_not_configured", "worker_auth_not_configured"}:

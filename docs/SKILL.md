@@ -16,9 +16,9 @@ logs, and responses.
 
 The REST operations below accept JSON and return JSON. The [OpenAPI schema]({{BASE_URL}}/openapi.json) lists every operation and its fields. MCP-capable agents can connect to `{{BASE_URL}}/mcp`. Use `GET {{BASE_URL}}/api/v1/status?quick=1` to check credentials and see configured marketplaces without live egress probes.
 
-The gateway runs 16 built-in marketplace connectors. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`.
+The gateway runs 17 built-in marketplace connectors. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`.
 
-Pass `marketplaces=["groceries"]` to search `samokat`, `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, and `metro`, or `marketplaces=["all"]` to include every marketplace. VkusVill uses its anonymous MCP endpoint. Samokat is optional and is skipped until the operator connects it at `{{BASE_URL}}/integrations/samokat/connect`. The quick status response includes `grocery_marketplaces` and `samokat_oauth_connected`.
+Pass `marketplaces=["groceries"]` to search `samokat`, `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, `metro`, and `fix_price`, or `marketplaces=["all"]` to include every marketplace. VkusVill uses its anonymous MCP endpoint. Samokat is optional and is skipped until the operator connects it at `{{BASE_URL}}/integrations/samokat/connect`. The quick status response includes `grocery_marketplaces` and `samokat_oauth_connected`.
 
 Use `source_outcomes` to check per-marketplace coverage and `egress.marketplace_hub` in live status results to check CDP and active circuit breakers.
 
