@@ -50,7 +50,7 @@ marketplaces:
   metro: online.metro-cc.ru
 review_domains: [4pda.to, forum.ixbt.com, reddit.com, youtube.com]
 enabled_marketplaces: [ozon, avito, yandex_market, wildberries, aliexpress, dns, citilink, megamarket, lamoda, detsky_mir]
-grocery_marketplaces: [samokat, vkusvill, yandex_lavka, lenta, magnit, metro]
+grocery_marketplaces: [vkusvill, yandex_lavka, lenta, magnit, metro]
 native_search_marketplaces: [avito, yandex_market]
 # Anonymous browser checks are explicitly authorized. Content still follows robots.
 # Protocol paths are used only to complete the site's own computational challenge.

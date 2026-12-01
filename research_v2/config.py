@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-GROCERY_MARKETPLACES = ("samokat", "vkusvill", "yandex_lavka", "lenta", "magnit", "metro")
+GROCERY_MARKETPLACES = ("vkusvill", "yandex_lavka", "lenta", "magnit", "metro")
 
 
 @dataclass

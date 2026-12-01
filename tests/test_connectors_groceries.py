@@ -634,7 +634,7 @@ def test_marketplace_groups_aliases_and_default_settings(settings, group, monkey
     assert [source for source, _ in engine._shop_targets(None)] == shipping.enabled_marketplaces
     aliases = ["лавка", group, "самокат", "вкусвилл", "VV", "lavka", "лента", "магнит", "метро"]
     assert [source for source, _ in engine._shop_targets(aliases)] == [
-        "yandex_lavka", "samokat", "vkusvill", "lenta", "magnit", "metro",
+        "yandex_lavka", "vkusvill", "lenta", "magnit", "metro", "samokat",
     ]
     assert [source for source, _ in engine._shop_targets(["all"])] == list(shipping.marketplaces)
     engine.settings.grocery_marketplaces = ["metro", "lenta"]
