@@ -308,14 +308,15 @@ class Worker:
                         # A challenge may start a second navigation before goto finishes.
                     if options.wait_for_challenge:
                         await self.wait_cdp_challenge(page, navigation)
-                    if options.wait_selector:
-                        await page.locator("css=" + options.wait_selector).first.wait_for(state="visible")
-                    for _ in range(options.scroll_steps):
-                        await page.evaluate("window.scrollBy({top: innerHeight, behavior: 'smooth'})")
-                        await page.wait_for_timeout(350)
-                    if options.wait_ms:
-                        await page.wait_for_timeout(options.wait_ms)
-                    await captured.settle()
+                    if options.wait_for_challenge or navigation.status not in CHALLENGE_STATUS_CODES:
+                        if options.wait_selector:
+                            await page.locator("css=" + options.wait_selector).first.wait_for(state="visible")
+                        for _ in range(options.scroll_steps):
+                            await page.evaluate("window.scrollBy({top: innerHeight, behavior: 'smooth'})")
+                            await page.wait_for_timeout(350)
+                        if options.wait_ms:
+                            await page.wait_for_timeout(options.wait_ms)
+                        await captured.settle()
                     if navigation.denied:
                         raise AccessError(navigation.denied)
                     final_url, status = page.url, navigation.status

@@ -10,7 +10,7 @@ import pytest
 from conftest import fetcher_for
 from research_v2.browser_capture import capture_with_camoufox, capture_timeout
 from research_v2.network import AccessError
-from research_v2.camoufox_capture import canonical_browser_url
+from research_v2.camoufox_capture import canonical_browser_url, is_marketplace_search
 
 
 def enable(settings):
@@ -30,6 +30,20 @@ def test_ozon_normalizes_public_links_to_https_www():
     assert canonical_browser_url("http://ozon.ru/product/model-123456/?variant=2#reviews", "ozon.ru") == (
         "https://www.ozon.ru/product/model-123456/?variant=2"
     )
+
+
+@pytest.mark.parametrize(("path", "expected"), [
+    ("/search/?text=Keenetic+Hopper", True),
+    ("/category/marshrutizatory-15855/?category_was_predicted=true&text=Keenetic+Hopper", True),
+    ("/category/marshrutizatory-15855/", False),
+    ("/category/marshrutizatory-15855/?text=", False),
+    ("/category/?text=Keenetic+Hopper", False),
+    ("/search/?from_global=true", False),
+    ("/search/other/?text=Keenetic+Hopper", False),
+    ("/product/router-123456/?text=Keenetic+Hopper", False),
+])
+def test_ozon_recognizes_search_and_predicted_category_urls(path, expected):
+    assert is_marketplace_search("https://www.ozon.ru" + path, "ozon.ru") is expected
 
 
 @pytest.mark.parametrize(

@@ -215,7 +215,7 @@ def ozon_widget(title=MODEL):
 @pytest.mark.parametrize("blocked", [False, True])
 async def test_ozon_widgets_separate_card_and_public_prices(transport, blocked):
     if blocked:
-        returns(transport.cdp_fetch, {"error": "http_403", "http_status": 403})
+        returns(transport.cdp_fetch, browser(status=403))
         returns(transport.camoufox_fetch, browser(payload=ozon_widget()))
     else:
         returns(transport.cdp_fetch, browser(payload=ozon_widget()))
@@ -226,9 +226,14 @@ async def test_ozon_widgets_separate_card_and_public_prices(transport, blocked):
     assert offer.price_conditions == ["bank_card"] and offer.price_scope == "public"
     assert offer.rating == 4.9 and offer.reviews_count == 123 and offer.sku == "1923456789"
     assert result.outcome["fallback_used"] is blocked and result.outcome["status"] == "ok"
-    assert transport.cdp_fetch.call_args.kwargs["user_agent_compat"] == "windows"
+    options = transport.cdp_fetch.await_args.kwargs
+    assert options["user_agent_compat"] == "windows"
+    assert options["wait_for_challenge"] is False and options["timeout_s"] == 15
     if blocked:
-        assert transport.camoufox_fetch.call_args.kwargs["allow_search"] is True
+        assert transport.camoufox_fetch.await_args.args == transport.cdp_fetch.await_args.args
+        assert transport.camoufox_fetch.await_args.kwargs["allow_search"] is True
+    else:
+        transport.camoufox_fetch.assert_not_awaited()
 
 
 async def test_ozon_itemlist_and_review_fallback(transport):
@@ -237,11 +242,15 @@ async def test_ozon_itemlist_and_review_fallback(transport):
         {"@type": "ListItem", "url": listing_url, "item": schema_product()},
     ]}
     review = {"@type": "Review", "reviewBody": "Фокус точный", "reviewRating": {"ratingValue": "5"}}
-    returns(transport.cdp_fetch, browser(ld(item_list)), {"error": "challenge_unresolved"})
+    returns(transport.cdp_fetch, browser(ld(item_list)), browser(status=403))
     returns(transport.camoufox_fetch, browser(ld({**schema_product(), "review": [review]})))
     reviews, errors = await OzonConnector(transport).get_reviews(MODEL)
     assert not errors and reviews[0]["text"] == "Фокус точный" and reviews[0]["rating"] == 5
     assert reviews[0]["marketplace"] == "ozon" and reviews[0]["url"] == listing_url
+    search_call, review_call = transport.cdp_fetch.await_args_list
+    assert review_call.args == (listing_url + "reviews/",)
+    for call in (search_call, review_call):
+        assert call.kwargs["wait_for_challenge"] is False and call.kwargs["timeout_s"] == 15
     assert transport.camoufox_fetch.call_args.args[0] == listing_url + "reviews/"
     assert transport.camoufox_fetch.call_args.kwargs["allow_search"] is False
 
@@ -252,13 +261,16 @@ async def test_ozon_card_merges_schema_with_price_seller_and_specs_widgets(trans
         "webCurrentSeller-102": {"seller": {"name": "Wanbo Store"}},
         "webCharacteristics-103": {"characteristics": [{"title": "Модель", "value": "Vali 1 Pro"}]},
     }.items()}}
-    returns(transport.cdp_fetch, {"error": "http_403"})
+    returns(transport.cdp_fetch, browser(status=403))
     returns(transport.camoufox_fetch, browser(ld(schema_product(price=25100)), payload=card_state))
     result = await OzonConnector(transport).get_card("1923456789", model=MODEL)
     assert result.error is None and result.products[0].specifications == {"Модель": "Vali 1 Pro"}
     offer = result.offers[0]
     assert (offer.price, offer.conditional_price, offer.original_price, offer.seller) == (27200, 25100, 31100, "Wanbo Store")
     assert offer.availability == "in_stock" and (offer.rating, offer.reviews_count) == (4.8, 24)
+    options = transport.cdp_fetch.await_args.kwargs
+    assert options["wait_for_challenge"] is False and options["timeout_s"] == 15
+    assert transport.camoufox_fetch.await_args.args == transport.cdp_fetch.await_args.args
     assert transport.camoufox_fetch.call_args.kwargs["allow_search"] is False
 
 

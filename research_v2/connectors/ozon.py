@@ -398,7 +398,7 @@ class OzonConnector(MarketplaceConnector):
         capture = await fetch_capture(
             self.transport.cdp_fetch, url, wait_selector="[data-widget*='searchResults'], a[href*='/product/']",
             wait_ms=3000, scroll_steps=2, capture_json_patterns=_CAPTURE_PATTERNS,
-            user_agent_compat="windows", timeout_s=40,
+            user_agent_compat="windows", wait_for_challenge=False, timeout_s=15,
         )
         listings = _search_listings(self, capture, model)
         if listings:
@@ -414,8 +414,10 @@ class OzonConnector(MarketplaceConnector):
         if not url:
             return ConnectorCardResult(error="invalid_card_url_or_sku")
         patterns = _CAPTURE_PATTERNS[:1]
-        capture = await fetch_capture(self.transport.cdp_fetch, url, wait_selector="h1",
-                                      capture_json_patterns=patterns, user_agent_compat="windows")
+        capture = await fetch_capture(
+            self.transport.cdp_fetch, url, wait_selector="h1", capture_json_patterns=patterns,
+            user_agent_compat="windows", wait_for_challenge=False, timeout_s=15,
+        )
         listings = _card_listings(capture, url, model)
         if listings:
             return card_result(listings, model)
@@ -433,8 +435,10 @@ class OzonConnector(MarketplaceConnector):
         target = urlsplit(url)
         reviews_url = urlunsplit((target.scheme, target.netloc, target.path.rstrip("/") + "/reviews/", "", ""))
         for address in (reviews_url, url):
-            capture = await fetch_capture(self.transport.cdp_fetch, address, user_agent_compat="windows",
-                                          capture_json_patterns=_CAPTURE_PATTERNS)
+            capture = await fetch_capture(
+                self.transport.cdp_fetch, address, capture_json_patterns=_CAPTURE_PATTERNS,
+                user_agent_compat="windows", wait_for_challenge=False, timeout_s=15,
+            )
             if not capture.error and (reviews := _reviews(capture, url, model)):
                 return reviews[:limit], []
             capture = await fetch_capture(self.transport.camoufox_fetch, address, region="RU", allow_search=False,

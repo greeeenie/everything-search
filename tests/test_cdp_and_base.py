@@ -4,7 +4,7 @@ from decimal import Decimal
 import json
 import sys
 from types import ModuleType, SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
@@ -28,6 +28,7 @@ from test_ozon_capture import Process, enable
 
 
 SEARCH = "https://www.ozon.ru/search/?text=wanbo"
+PREDICTED_CATEGORY = "https://www.ozon.ru/category/marshrutizatory-15855/?category_was_predicted=true&text=wanbo"
 API_URL = "https://www.ozon.ru/api/entrypoint-api.bx/page/json/v2"
 JSON_PATTERN = "/api/entrypoint-api.bx/"
 
@@ -252,13 +253,33 @@ async def test_cdp_fetch_challenge_timeout_keeps_status_and_cleans_up(client, se
     cdp_browser.browser.close.assert_awaited_once()
 
 
-async def test_cdp_can_return_challenge_without_waiting(client, cdp_browser):
-    cdp_browser.page.challenge = True
+@pytest.mark.parametrize("status", [200, 401, 403, 429, 439])
+async def test_cdp_only_waits_for_content_on_non_challenge_status(client, cdp_browser, status):
+    page = cdp_browser.page
+
+    async def goto(url, **kwargs):
+        page.url = url
+        return response_for(page, url, status, navigation=True)
+
+    page.goto = goto
+    wait_for_selector = AsyncMock()
+    page.locator = Mock(return_value=SimpleNamespace(first=SimpleNamespace(wait_for=wait_for_selector)))
+    page.evaluate = AsyncMock()
     response = await client.post("/cdp-fetch", json={
-        "url": SEARCH, "wait_for_challenge": False, "wait_ms": 0, "scroll_steps": 0,
+        "url": SEARCH, "wait_for_challenge": False, "wait_selector": "h1", "wait_ms": 3000, "scroll_steps": 2,
     })
-    assert response.status_code == 200 and response.json()["http_status"] == 439
-    assert cdp_browser.page.waits == [] and cdp_browser.page.closed
+    assert response.status_code == 200 and response.json()["http_status"] == status
+    assert response.json()["html"] == page.html and page.closed
+    if status == 200:
+        page.locator.assert_called_once_with("css=h1")
+        wait_for_selector.assert_awaited_once_with(state="visible")
+        assert page.evaluate.await_count == 2
+        assert page.waits == [350, 350, 3000]
+    else:
+        page.locator.assert_not_called()
+        wait_for_selector.assert_not_awaited()
+        page.evaluate.assert_not_awaited()
+        assert page.waits == []
 
 
 async def test_cdp_uses_separate_pool_and_serializes_each_host(client, settings, monkeypatch):
@@ -364,14 +385,12 @@ async def test_camoufox_forwards_search_and_patterns_to_subprocess(settings, mon
     }
 
 
-@pytest.mark.parametrize("patterns", [None, [JSON_PATTERN]])
-async def test_camoufox_explicit_search_skips_product_requirement(settings, monkeypatch, tmp_path, patterns):
+@pytest.fixture
+def camoufox_browser(settings, monkeypatch, tmp_path):
     enable(settings)
     settings.database = str(tmp_path / "test.sqlite3")
     install_fake_playwright(monkeypatch)
     page = FakePage()
-    if patterns is None:
-        page.html = "<title>Search</title><p>" + ("Search results " * 50) + "</p>"
     context = SimpleNamespace(
         pages=[], new_page=AsyncMock(return_value=page), route=AsyncMock(), route_web_socket=AsyncMock(),
     )
@@ -395,8 +414,18 @@ async def test_camoufox_explicit_search_skips_product_requirement(settings, monk
     monkeypatch.setattr(camoufox_capture, "BrowserNetwork", network)
     allowed = AsyncMock(side_effect=AccessError("robots_denied"))
     monkeypatch.setattr(camoufox_capture.Fetcher, "allowed", allowed)
+    return SimpleNamespace(page=page, context=context, allowed=allowed)
+
+
+@pytest.mark.parametrize("patterns", [None, [JSON_PATTERN]])
+async def test_camoufox_explicit_search_skips_product_requirement(settings, camoufox_browser, patterns):
+    page, allowed = camoufox_browser.page, camoufox_browser.allowed
+    if patterns is None:
+        page.html = '<title>Search</title><a href="/product/123456/">' + ("Search results " * 50) + "</a>"
     with pytest.raises(AccessError, match="robots_denied"):
         await camoufox_capture.capture(settings, SEARCH, "RU")
+    with pytest.raises(AccessError, match="robots_denied"):
+        await camoufox_capture.capture(settings, PREDICTED_CATEGORY, "RU")
     with pytest.raises(AccessError, match="robots_denied"):
         await camoufox_capture.capture(settings, "https://ozon.ru/account/", "RU", allow_search=True)
     result = await camoufox_capture.capture(
@@ -405,6 +434,73 @@ async def test_camoufox_explicit_search_skips_product_requirement(settings, monk
     assert result["html"] == page.html and result["http_status"] == 200
     assert len(result["captured_json"]) == bool(patterns)
     allowed.assert_any_await(SEARCH, "RU")
+
+
+@pytest.mark.parametrize("flow", ["search_redirect", "search_retry", "product_retry"])
+async def test_camoufox_honors_automatic_search_redirect_and_retries_when_needed(
+    settings, monkeypatch, camoufox_browser, flow,
+):
+    page, context, allowed = camoufox_browser.page, camoufox_browser.context, camoufox_browser.allowed
+    search = flow != "product_retry"
+    url = SEARCH if search else "https://www.ozon.ru/product/router-123456/"
+    settings.max_redirects = 1 if flow == "search_redirect" else 0
+    shell = "<title>Search</title><p>" + ("Search shell " * 50) + "</p>"
+    rendered = shell + '<a href="/product/router-123456/">Router</a>' if search else (
+        '<script type="application/ld+json">{"@type":"Product","name":"Router"}</script>'
+    )
+    if not search:
+        allowed.side_effect = None
+
+    async def start_navigation(address):
+        request = SimpleNamespace(
+            url=address, method="GET", frame=page.main_frame, is_navigation_request=lambda: True,
+        )
+        route = SimpleNamespace(request=request, continue_=AsyncMock(), abort=AsyncMock())
+        await context.route.await_args.args[1](route)
+        route.continue_.assert_awaited_once()
+        route.abort.assert_not_awaited()
+
+    async def finish_navigation(address, status):
+        page.url = address
+        await page.emit(response_for(page, address, status, navigation=True))
+
+    async def goto(address, **kwargs):
+        await start_navigation(address)
+        if page.goto.await_count == 1:
+            await finish_navigation(address, 403)
+            await page.emit(SimpleNamespace(
+                url="https://www.ozon.ru/abt/result", status=200,
+                request=SimpleNamespace(is_navigation_request=lambda: False),
+                json=AsyncMock(return_value={"ok": True}),
+            ))
+        else:
+            await finish_navigation(address, 200)
+            page.html = rendered
+
+    page.goto = AsyncMock(side_effect=goto)
+    elapsed = 0
+
+    async def tick(delay):
+        nonlocal elapsed
+        elapsed += delay
+        if flow == "search_redirect":
+            if elapsed == 0.5:
+                await start_navigation(PREDICTED_CATEGORY)
+            elif elapsed == 2.5:
+                await finish_navigation(PREDICTED_CATEGORY, 200)
+                page.html = shell
+            elif elapsed == 3:
+                page.html = rendered
+
+    clock = SimpleNamespace(time=lambda: elapsed)
+    monkeypatch.setattr(camoufox_capture, "asyncio", SimpleNamespace(
+        Event=asyncio.Event, get_running_loop=lambda: clock, sleep=tick,
+    ))
+    result = await camoufox_capture.capture(settings, url, "RU", allow_search=search)
+    expected_url = PREDICTED_CATEGORY if flow == "search_redirect" else url
+    assert (result["final_url"], result["http_status"], result["html"]) == (expected_url, 200, rendered)
+    assert page.goto.await_count == (1 if flow == "search_redirect" else 2)
+    allowed.assert_any_await(expected_url, "RU")
 
 
 @pytest.mark.parametrize(("value", "expected"), [
