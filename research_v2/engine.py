@@ -3,7 +3,9 @@ from collections import defaultdict
 from decimal import Decimal
 import json
 
-from .config import GROCERY_MARKETPLACES, Settings
+from .config import (
+    AUTO_MARKETPLACES, BOOKS_MARKETPLACES, DIY_MARKETPLACES, GROCERY_MARKETPLACES, PHARMACY_MARKETPLACES, Settings,
+)
 from .connectors import NativeMarketplaceHub
 from .discovery import Discovery, canonical_url
 from .fetching import Fetcher
@@ -22,9 +24,21 @@ MARKETPLACE_ALIASES = {
     "лавка": "yandex_lavka", "лента": "lenta", "магнит": "magnit", "метро": "metro",
     "fixprice": "fix_price", "fix-price": "fix_price", "фикспрайс": "fix_price",
     "фикс прайс": "fix_price", "фикс-прайс": "fix_price",
+    "бауцентр": "baucenter", "всеинструменты": "vseinstrumenti", "все инструменты": "vseinstrumenti",
+    "ви": "vseinstrumenti", "максидом": "maxidom", "стройландия": "stroylandiya",
+    "читай-город": "chitai_gorod", "читай город": "chitai_gorod", "читайгород": "chitai_gorod",
+    "буквоед": "bookvoed", "лабиринт": "labirint", "литрес": "litres",
+    "автопитер": "autopiter", "автоолл": "avtoall", "автоалл": "avtoall", "емекс": "emex", "эмекс": "emex",
+    "bibi": "bi_bi", "bi-bi": "bi_bi", "биби": "bi_bi", "би-би": "bi_bi", "авто49": "bi_bi",
+    "ютека": "uteka", "здравсити": "zdravcity", "еаптека": "eapteka", "сбер еаптека": "eapteka",
+    "сбереаптека": "eapteka", "асна": "asna",
 }
 GROCERY_ALIASES = {"groceries", "grocery", "food", "продукты"}
-MAX_MARKETPLACES = 20
+DIY_ALIASES = {"diy", "construction", "tools", "стройка", "стройматериалы", "инструменты", "ремонт"}
+BOOKS_ALIASES = {"books", "book", "книги", "книжные", "книжный"}
+AUTO_ALIASES = {"auto", "auto_parts", "autoparts", "parts", "авто", "автозапчасти", "запчасти"}
+PHARMACY_ALIASES = {"pharmacy", "pharmacies", "apteka", "medicine", "аптеки", "аптека", "лекарства"}
+MAX_MARKETPLACES = 40
 FALLBACK_SOURCES = {"avito", "ozon", "yandex_market"}
 FALLBACK_STATUSES = {"blocked", "timeout", "error", "unhealthy"}
 
@@ -120,6 +134,14 @@ class Engine:
             name = name.strip().casefold()
             if name in GROCERY_ALIASES:
                 expanded.extend(self.settings.grocery_marketplaces or GROCERY_MARKETPLACES)
+            elif name in DIY_ALIASES:
+                expanded.extend(self.settings.diy_marketplaces or DIY_MARKETPLACES)
+            elif name in BOOKS_ALIASES:
+                expanded.extend(self.settings.books_marketplaces or BOOKS_MARKETPLACES)
+            elif name in AUTO_ALIASES:
+                expanded.extend(self.settings.auto_marketplaces or AUTO_MARKETPLACES)
+            elif name in PHARMACY_ALIASES:
+                expanded.extend(self.settings.pharmacy_marketplaces or PHARMACY_MARKETPLACES)
             elif name == "all":
                 known = sorted(self.marketplace_hub.known_marketplaces) if self.marketplace_hub else []
                 all_names = dict.fromkeys([*self.settings.marketplaces, *MARKETPLACE_DOMAINS, *known])

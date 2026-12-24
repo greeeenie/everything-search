@@ -24,6 +24,25 @@ domains:
   lenta.com: RU
   fix-price.com: RU
   api.fix-price.com: RU
+  baucenter.ru: RU
+  vseinstrumenti.ru: RU
+  bff.vseinstrumenti.ru: RU
+  maxidom.ru: RU
+  stroylandiya.ru: RU
+  chitai-gorod.ru: RU
+  bookvoed.ru: RU
+  labirint.ru: RU
+  litres.ru: RU
+  api.litres.ru: RU
+  autopiter.ru: RU
+  avtoall.ru: RU
+  emex.ru: RU
+  bi-bi.ru: RU
+  uteka.ru: RU
+  zdravcity.ru: RU
+  eapteka.ru: RU
+  asna.ru: RU
+  omsk.uteka.ru: RU
   4pda.to: RU
   forum.ixbt.com: RU
   reddit.com: EU
@@ -51,9 +70,29 @@ marketplaces:
   magnit: magnit.ru
   metro: online.metro-cc.ru
   fix_price: fix-price.com
+  baucenter: baucenter.ru
+  vseinstrumenti: vseinstrumenti.ru
+  maxidom: maxidom.ru
+  stroylandiya: stroylandiya.ru
+  chitai_gorod: chitai-gorod.ru
+  bookvoed: bookvoed.ru
+  labirint: labirint.ru
+  litres: litres.ru
+  autopiter: autopiter.ru
+  avtoall: avtoall.ru
+  emex: emex.ru
+  bi_bi: bi-bi.ru
+  uteka: uteka.ru
+  zdravcity: zdravcity.ru
+  eapteka: eapteka.ru
+  asna: asna.ru
 review_domains: [4pda.to, forum.ixbt.com, reddit.com, youtube.com]
 enabled_marketplaces: [ozon, avito, yandex_market, wildberries, aliexpress, dns, citilink, megamarket, lamoda, detsky_mir]
 grocery_marketplaces: [vkusvill, yandex_lavka, lenta, magnit, metro, fix_price]
+diy_marketplaces: [baucenter, vseinstrumenti, maxidom, stroylandiya]
+books_marketplaces: [chitai_gorod, bookvoed, labirint, litres]
+auto_marketplaces: [autopiter, avtoall, emex, bi_bi]
+pharmacy_marketplaces: [uteka, zdravcity, eapteka, asna]
 native_search_marketplaces: [avito, yandex_market]
 # Anonymous browser checks are explicitly authorized. Content still follows robots.
 # Protocol paths are used only to complete the site's own computational challenge.

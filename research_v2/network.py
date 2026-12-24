@@ -94,23 +94,45 @@ class SafeHTTP:
         self.cookies = {}
 
     async def diagnose(self, region):
-        try:
-            async with asyncio.timeout(self.settings.timeout * 2):
-                response = await self.get("https://www.cloudflare.com/cdn-cgi/trace", region)
-            values = dict(line.split("=", 1) for line in response.text.splitlines() if "=" in line)
-            expected = self.settings.expected_countries.get(region)
-            good = response.status_code == 200 and bool(values.get("ip")) and values.get("loc") == expected
+        expected = self.settings.expected_countries.get(region)
+        probes = (
+            ("https://www.cloudflare.com/cdn-cgi/trace", "loc"),
+            ("https://api.country.is/", "country"),
+            ("https://ipinfo.io/json", "country"),
+        )
+        for source, key in probes:
+            try:
+                async with asyncio.timeout(min(self.settings.timeout, 8)):
+                    response = await self.get(source, region)
+                if response.status_code != 200:
+                    continue
+                if key == "loc":
+                    values = dict(line.split("=", 1) for line in response.text.splitlines() if "=" in line)
+                else:
+                    values = response.json()
+                if not isinstance(values, dict):
+                    continue
+                ip, country = values.get("ip"), values.get(key)
+                if not isinstance(ip, str) or not ip.strip() or not isinstance(country, str) or not country.strip():
+                    continue
+            except (AccessError, TimeoutError, ValueError, RecursionError):
+                continue
+            # A complete observation from the wrong country must fail closed.
+            country = country.strip().upper()
+            good = country == expected
             return {
                 "region": region,
                 "status": "verified" if good else "unavailable",
-                "ip": values.get("ip"),
-                "country": values.get("loc"),
+                "ip": ip.strip(),
+                "country": country,
                 "expected_country": expected,
                 "error": None if good else "egress_country_mismatch",
-                "source": "https://www.cloudflare.com/cdn-cgi/trace",
+                "source": source,
             }
-        except (AccessError, TimeoutError):
-            return {"region": region, "status": "unavailable", "error": "egress_unavailable"}
+        return {
+            "region": region, "status": "unavailable", "ip": None, "country": None,
+            "expected_country": expected, "error": "egress_unavailable", "source": None,
+        }
 
     async def require_region(self, region):
         if not self.settings.verify_egress:

@@ -43,7 +43,10 @@ mcp = FastMCP(
         "For shopping use search_products or compare_prices with an exact model and delivery city. "
         "Supported marketplaces are wildberries, ozon, yandex_market, avito, aliexpress, dns, "
         "citilink, megamarket, lamoda, detsky_mir, samokat, vkusvill, yandex_lavka, lenta, magnit, metro, "
-        "and fix_price. Use marketplaces=[\"groceries\"] for grocery sources or [\"all\"] for all marketplaces. "
+        "fix_price, baucenter, vseinstrumenti, maxidom, stroylandiya, chitai_gorod, bookvoed, labirint, "
+        "litres, autopiter, avtoall, emex, bi_bi, uteka, zdravcity, eapteka and asna. "
+        'Omit marketplaces for the 10 defaults or use ["groceries"], ["diy"], ["books"], ["auto"], '
+        '["pharmacy"] or ["all"] for all 33. Use a part number for auto and a city for Uteka. '
         "VkusVill uses anonymous MCP. Samokat requires an optional connection at /integrations/samokat/connect. "
         "Use compare_prices recommendations for public, conditional and used prices, "
         "and best_offer for confirmed city delivery totals. "

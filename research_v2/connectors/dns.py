@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup, NavigableString
 
 from ..fetching import blocked_reason
 from ..network import AccessError, host_matches, validate_url
-from ..shopping import has_type, normalize, product_matches
+from ..shopping import has_type, matches_part_number, normalize, product_matches
 from .base import (
     Availability,
     ConnectorCardResult,
@@ -313,7 +313,9 @@ class _ListingConnector(MarketplaceConnector):
             match_name = row.title
             if row.brand and not normalize(row.title).startswith(normalize(row.brand)):
                 match_name = f"{row.brand} {row.title}"
-            if model and not product_matches(model, match_name):
+            if model and not (
+                matches_part_number(model, self.name, row.sku, row.specifications) or product_matches(model, match_name)
+            ):
                 continue
             product, offer = make_product_and_offer(
                 self.name, row.url, row.title, row.price, model=model, brand=row.brand, seller=row.seller,

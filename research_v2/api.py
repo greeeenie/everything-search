@@ -20,7 +20,9 @@ from starlette.routing import Route
 
 import community_sources
 
-from .config import GROCERY_MARKETPLACES
+from .config import (
+    AUTO_MARKETPLACES, BOOKS_MARKETPLACES, DIY_MARKETPLACES, GROCERY_MARKETPLACES, PHARMACY_MARKETPLACES,
+)
 from .engine import get_engine
 from .tools import Limit, Region
 
@@ -252,6 +254,10 @@ def api_routes(settings, base_url, *, auth_mode: Literal["token", "none"] = "tok
             "auth": auth_mode,
             "marketplaces": settings.enabled_marketplaces or list(settings.marketplaces),
             "grocery_marketplaces": settings.grocery_marketplaces or list(GROCERY_MARKETPLACES),
+            "diy_marketplaces": settings.diy_marketplaces or list(DIY_MARKETPLACES),
+            "books_marketplaces": settings.books_marketplaces or list(BOOKS_MARKETPLACES),
+            "auto_marketplaces": settings.auto_marketplaces or list(AUTO_MARKETPLACES),
+            "pharmacy_marketplaces": settings.pharmacy_marketplaces or list(PHARMACY_MARKETPLACES),
         }
         if samokat_oauth is not None:
             result["samokat_oauth_connected"] = samokat_oauth.connected(samokat_oauth.current_token())

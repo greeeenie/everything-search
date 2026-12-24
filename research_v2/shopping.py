@@ -142,7 +142,21 @@ def normalize_conditional_price(offer: Offer) -> Offer:
     return offer
 
 
+def matches_part_number(model, marketplace, sku, specifications):
+    # A filter may itself be the requested part. Only trust a catalog article,
+    # never a shop-local card ID or a compatible vehicle in the title.
+    if marketplace in {"autopiter", "emex"}:
+        article = sku
+    elif marketplace == "avtoall":
+        article = specifications.get("article")
+    else:
+        return False
+    return bool(article and normalize(model) and normalize(model) == normalize(article))
+
+
 def offer_matches_model(model: str, product: Product, offer: Offer) -> bool:
+    if matches_part_number(model, offer.marketplace, offer.sku, product.specifications):
+        return True
     name = offer.title
     if product.brand and not normalize(name).startswith(normalize(product.brand)):
         name = f"{product.brand} {name}"
@@ -619,11 +633,95 @@ class FixPriceAdapter(MarketplaceAdapter):
     offer_path = r"/catalog/(?:[^/]+/)*p-\d+"
 
 
+class BaucenterAdapter(MarketplaceAdapter):
+    name, domain = "baucenter", "baucenter.ru"
+    offer_path = r"/product/[^/]+"
+
+
+class VseInstrumentiAdapter(MarketplaceAdapter):
+    name, domain = "vseinstrumenti", "vseinstrumenti.ru"
+    offer_path = r"/product/[^/]+"
+
+
+class MaxidomAdapter(MarketplaceAdapter):
+    name, domain = "maxidom", "maxidom.ru"
+    offer_path = r"/catalog/.+/\d+/?$"
+
+
+class StroylandiyaAdapter(MarketplaceAdapter):
+    name, domain = "stroylandiya", "stroylandiya.ru"
+    offer_path = r"/products/[^/]+"
+
+
+class ChitaiGorodAdapter(MarketplaceAdapter):
+    name, domain = "chitai_gorod", "chitai-gorod.ru"
+    offer_path = r"/product/[^/]+"
+
+
+class BookvoedAdapter(MarketplaceAdapter):
+    name, domain = "bookvoed", "bookvoed.ru"
+    offer_path = r"/product/[^/]+"
+
+
+class LabirintAdapter(MarketplaceAdapter):
+    name, domain = "labirint", "labirint.ru"
+    offer_path = r"/books/\d+/?$"
+
+
+class LitresAdapter(MarketplaceAdapter):
+    name, domain = "litres", "litres.ru"
+    offer_path = r"/(?:book|audiobook)/[^/]+"
+
+
+class AutopiterAdapter(MarketplaceAdapter):
+    name, domain = "autopiter", "autopiter.ru"
+    offer_path = r"/goods/[^/]+/[^/]+/id\d+/?$"
+
+
+class AvtoallAdapter(MarketplaceAdapter):
+    name, domain = "avtoall", "avtoall.ru"
+    offer_path = r"-\d+/?$"
+
+
+class EmexAdapter(MarketplaceAdapter):
+    name, domain = "emex", "emex.ru"
+    offer_path = r"/products/[^/]+(?:/[^/]+)?/?$"
+
+
+class BiBiAdapter(MarketplaceAdapter):
+    name, domain = "bi_bi", "bi-bi.ru"
+    offer_path = r"/product/[^/]+"
+
+
+class UtekaAdapter(MarketplaceAdapter):
+    name, domain = "uteka", "uteka.ru"
+    offer_path = r"/product/[^/]+"
+
+
+class ZdravcityAdapter(MarketplaceAdapter):
+    name, domain = "zdravcity", "zdravcity.ru"
+    offer_path = r"/p_.+\.html/?$"
+
+
+class EaptekaAdapter(MarketplaceAdapter):
+    name, domain = "eapteka", "eapteka.ru"
+    offer_path = r"/goods/[^/]+"
+
+
+class AsnaAdapter(MarketplaceAdapter):
+    name, domain = "asna", "asna.ru"
+    offer_path = r"/cards/[^/]+"
+
+
 ADAPTERS = [
     OzonAdapter(), AvitoAdapter(), YandexMarketAdapter(), WildberriesAdapter(), AliExpressAdapter(),
     DnsAdapter(), CitilinkAdapter(), MegamarketAdapter(), LamodaAdapter(), DetmirAdapter(),
     SamokatAdapter(), VkusVillAdapter(), YandexLavkaAdapter(), LentaAdapter(), MagnitAdapter(), MetroAdapter(),
     FixPriceAdapter(),
+    BaucenterAdapter(), VseInstrumentiAdapter(), MaxidomAdapter(), StroylandiyaAdapter(),
+    ChitaiGorodAdapter(), BookvoedAdapter(), LabirintAdapter(), LitresAdapter(),
+    AutopiterAdapter(), AvtoallAdapter(), EmexAdapter(), BiBiAdapter(),
+    UtekaAdapter(), ZdravcityAdapter(), EaptekaAdapter(), AsnaAdapter(),
 ]
 MARKETPLACE_DOMAINS = {adapter.name: adapter.domain for adapter in ADAPTERS}
 

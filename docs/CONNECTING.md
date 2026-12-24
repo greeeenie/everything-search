@@ -27,9 +27,17 @@ Use the configured public HTTPS origin. These examples use `https://search.examp
 
 Запросите API-токен у администратора. В примерах используется `https://search.example.com`. Если сервер развёрнут на другом домене, замените адрес во всех настройках. Храните токен в менеджере секретов клиента или в переменной окружения.
 
-The gateway serves 17 built-in connectors through MCP and REST. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`. Use `marketplaces=["groceries"]` for `samokat`, `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, `metro`, and `fix_price`, or `marketplaces=["all"]` for all 17. VkusVill uses its official anonymous MCP endpoint.
+The gateway serves 33 built-in connectors through MCP and REST. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`. Pass `marketplaces=["all"]` for all 33 or select groups below. Use `["groceries","samokat"]` to include the optional Samokat catalog. VkusVill uses its anonymous MCP endpoint.
 
-Через MCP и REST доступны 17 площадок. Передайте `marketplaces=["groceries"]` для поиска продуктов или `marketplaces=["all"]` для поиска по всем площадкам. ВкусВилл доступен через анонимный MCP.
+| `marketplaces` | RU | Included by default in this group |
+|---|---|---|
+| `["groceries"]` | `["продукты"]` | `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, `metro`, `fix_price` |
+| `["diy"]` | `["стройка"]` | `baucenter`, `vseinstrumenti`, `maxidom`, `stroylandiya` |
+| `["books"]` | `["книги"]` | `chitai_gorod`, `bookvoed`, `labirint`, `litres` |
+| `["auto"]` | `["автозапчасти"]` | `autopiter`, `avtoall`, `emex`, `bi_bi` |
+| `["pharmacy"]` | `["аптеки"]` | `uteka`, `zdravcity`, `eapteka`, `asna` |
+
+Через MCP и REST доступны 33 площадки. По умолчанию поиск идёт по 10 площадкам. Для поиска по всем передайте `marketplaces=["all"]`. Для запчастей подойдёт `{"query":"OC196","marketplaces":["автозапчасти"]}`. Для аптек используйте `{"query":"ибупрофен","marketplaces":["pharmacy"],"city":"Омск"}`. Ютека подбирает региональный каталог по городу. ВкусВилл доступен через анонимный MCP.
 
 ### Samokat catalog OAuth / Подключение каталога Самоката
 

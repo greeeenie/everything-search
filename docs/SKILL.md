@@ -16,9 +16,21 @@ logs, and responses.
 
 The REST operations below accept JSON and return JSON. The [OpenAPI schema]({{BASE_URL}}/openapi.json) lists every operation and its fields. MCP-capable agents can connect to `{{BASE_URL}}/mcp`. Use `GET {{BASE_URL}}/api/v1/status?quick=1` to check credentials and see configured marketplaces without live egress probes.
 
-The gateway runs 17 built-in marketplace connectors. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`.
+The gateway runs 33 built-in marketplace connectors. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`.
 
-Pass `marketplaces=["groceries"]` to search `samokat`, `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, `metro`, and `fix_price`, or `marketplaces=["all"]` to include every marketplace. VkusVill uses its anonymous MCP endpoint. Samokat is optional and is skipped until the operator connects it at `{{BASE_URL}}/integrations/samokat/connect`. The quick status response includes `grocery_marketplaces` and `samokat_oauth_connected`.
+Pass `marketplaces=["all"]` to query all 33 connectors or select groups by English or Russian name.
+
+| `marketplaces` | RU | Included by default in this group |
+|---|---|---|
+| `["groceries"]` | `["продукты"]` | `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, `metro`, `fix_price` |
+| `["diy"]` | `["стройка"]` | `baucenter`, `vseinstrumenti`, `maxidom`, `stroylandiya` |
+| `["books"]` | `["книги"]` | `chitai_gorod`, `bookvoed`, `labirint`, `litres` |
+| `["auto"]` | `["автозапчасти"]` | `autopiter`, `avtoall`, `emex`, `bi_bi` |
+| `["pharmacy"]` | `["аптеки"]` | `uteka`, `zdravcity`, `eapteka`, `asna` |
+
+For parts, use an article number such as `{"query":"OC196","marketplaces":["auto"]}`. For pharmacies, pass a city, for example `{"query":"ибупрофен","marketplaces":["pharmacy"],"city":"Омск"}`. Uteka selects its regional catalog by city and uses the main site for unknown cities. Report its minimum listed price and pharmacy count separately from delivery costs.
+
+Use `["groceries","samokat"]` to include Samokat. VkusVill uses its anonymous MCP endpoint. Samokat is optional and is skipped until the operator connects it at `{{BASE_URL}}/integrations/samokat/connect`. The quick status response includes `grocery_marketplaces`, `diy_marketplaces`, `books_marketplaces`, `auto_marketplaces`, `pharmacy_marketplaces`, and `samokat_oauth_connected`.
 
 Use `source_outcomes` to check per-marketplace coverage and `egress.marketplace_hub` in live status results to check CDP and active circuit breakers.
 

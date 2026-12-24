@@ -32,8 +32,11 @@ def register_tools(mcp):
 
         Choose wildberries, ozon, yandex_market, avito, aliexpress, dns, citilink,
         megamarket, lamoda, detsky_mir, samokat, vkusvill, yandex_lavka, lenta, magnit,
-        metro, fix_price or explicit shop domains. Pass ["groceries"] for grocery sources
-        or ["all"] for all marketplaces. VkusVill is anonymous. Connect Samokat
+        metro, fix_price, baucenter, vseinstrumenti, maxidom, stroylandiya, chitai_gorod,
+        bookvoed, labirint, litres, autopiter, avtoall, emex, bi_bi, uteka, zdravcity,
+        eapteka, asna or explicit shop domains. Omit marketplaces for the 10 defaults.
+        Use ["groceries"], ["diy"], ["books"], ["auto"], ["pharmacy"] or ["all"] for all 33.
+        Use a part number for auto and a city for Uteka. VkusVill is anonymous. Connect Samokat
         at /integrations/samokat/connect to include its catalog.
         Offers require verified in-stock availability, a positive price and currency.
         Pass delivery city. Discovery candidates are diagnostic sources.
@@ -63,7 +66,9 @@ def register_tools(mcp):
     ) -> dict[str, Any]:
         """Compare exact-model offers by currency, condition and variants.
 
-        Pass marketplaces=["groceries"] for grocery stores or ["all"] for all marketplaces.
+        Choose ["groceries"], ["diy"], ["books"], ["auto"], ["pharmacy"] or ["all"] for all 33.
+        Auto includes autopiter, avtoall, emex and bi_bi. Pharmacy includes uteka,
+        zdravcity, eapteka and asna. Pass a city for regional Uteka prices.
         Offers require verified in-stock availability, a positive price and currency.
         best_offer ranks public totals with confirmed city delivery.
         best_price_offer and best_conditional_offer compare listed prices.

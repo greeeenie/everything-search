@@ -1,11 +1,71 @@
 import socket
+from unittest.mock import AsyncMock, call
 
 import httpx
 import pytest
 
 from research_v2.config import Settings
-from research_v2.network import AccessError, EgressRouter, resolve_public, validate_url
+from research_v2.network import AccessError, EgressRouter, SafeHTTP, resolve_public, validate_url
 from conftest import fetcher_for
+
+
+TRACE = "https://www.cloudflare.com/cdn-cgi/trace"
+COUNTRY = "https://api.country.is/"
+IPINFO = "https://ipinfo.io/json"
+
+
+async def test_diagnose_trace_success(settings):
+    http = SafeHTTP(settings)
+    http.get = AsyncMock(return_value=httpx.Response(200, text="ip=192.0.2.1\nloc=lv\n"))
+    assert await http.diagnose("EU") == {
+        "region": "EU", "status": "verified", "ip": "192.0.2.1", "country": "LV",
+        "expected_country": "LV", "error": None, "source": TRACE,
+    }
+    http.get.assert_awaited_once_with(TRACE, "EU")
+
+
+@pytest.mark.parametrize("failure", [
+    AccessError("network_error"), TimeoutError(), httpx.Response(503, text="ip=192.0.2.1\nloc=RU"),
+    httpx.Response(200, text="loc=RU"), httpx.Response(200, text="ip=192.0.2.1"),
+])
+async def test_diagnose_country_fallback(settings, failure):
+    http = SafeHTTP(settings)
+    http.get = AsyncMock(side_effect=[failure, httpx.Response(200, json={"ip": "192.0.2.2", "country": "ru"})])
+    assert await http.diagnose("RU") == {
+        "region": "RU", "status": "verified", "ip": "192.0.2.2", "country": "RU",
+        "expected_country": "RU", "error": None, "source": COUNTRY,
+    }
+    assert http.get.await_args_list == [call(TRACE, "RU"), call(COUNTRY, "RU")]
+
+
+async def test_diagnose_ipinfo_after_invalid_json(settings):
+    http = SafeHTTP(settings)
+    http.get = AsyncMock(side_effect=[
+        TimeoutError(), httpx.Response(200, text="{"), httpx.Response(200, json={"ip": "192.0.2.3", "country": "LV"}),
+    ])
+    result = await http.diagnose("EU")
+    assert result["status"] == "verified" and result["source"] == IPINFO
+    assert http.get.await_args_list == [call(url, "EU") for url in (TRACE, COUNTRY, IPINFO)]
+
+
+async def test_diagnose_country_mismatch_does_not_retry(settings):
+    http = SafeHTTP(settings)
+    http.get = AsyncMock(return_value=httpx.Response(200, text="ip=192.0.2.1\nloc=LV"))
+    assert await http.diagnose("RU") == {
+        "region": "RU", "status": "unavailable", "ip": "192.0.2.1", "country": "LV",
+        "expected_country": "RU", "error": "egress_country_mismatch", "source": TRACE,
+    }
+    http.get.assert_awaited_once_with(TRACE, "RU")
+
+
+async def test_diagnose_all_failed(settings):
+    http = SafeHTTP(settings)
+    http.get = AsyncMock(side_effect=[TimeoutError(), httpx.Response(200, json=[]), AccessError("timeout")])
+    assert await http.diagnose("RU") == {
+        "region": "RU", "status": "unavailable", "ip": None, "country": None,
+        "expected_country": "RU", "error": "egress_unavailable", "source": None,
+    }
+    assert http.get.await_count == 3
 
 
 @pytest.mark.parametrize(

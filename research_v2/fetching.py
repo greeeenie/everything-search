@@ -8,7 +8,9 @@ from bs4 import BeautifulSoup
 import httpx
 from protego import Protego
 
-from .config import GROCERY_MARKETPLACES
+from .config import (
+    AUTO_MARKETPLACES, BOOKS_MARKETPLACES, DIY_MARKETPLACES, GROCERY_MARKETPLACES, PHARMACY_MARKETPLACES,
+)
 from .models import Page
 from .shopping import adapter_for, has_type, objects
 from .network import AccessError, SafeHTTP, host_matches, validate_url
@@ -341,7 +343,12 @@ class Fetcher:
         host = (urlsplit(url).hostname or "").lower()
         for name, domain in self.settings.marketplaces.items():
             if host_matches(host, domain):
-                return name in self.settings.enabled_marketplaces or name in (
-                    self.settings.grocery_marketplaces or GROCERY_MARKETPLACES
-                )
+                return any(name in group for group in (
+                    self.settings.enabled_marketplaces,
+                    self.settings.grocery_marketplaces or GROCERY_MARKETPLACES,
+                    self.settings.diy_marketplaces or DIY_MARKETPLACES,
+                    self.settings.books_marketplaces or BOOKS_MARKETPLACES,
+                    self.settings.auto_marketplaces or AUTO_MARKETPLACES,
+                    self.settings.pharmacy_marketplaces or PHARMACY_MARKETPLACES,
+                ))
         return True

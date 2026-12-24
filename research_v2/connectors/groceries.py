@@ -124,6 +124,7 @@ class GroceryStorefront(_CdpMarketplaceConnector):
     """Parse public pages with the existing guarded browser as an optional fallback."""
 
     fast_http = False
+    browser_fallback = True
     title_selectors = ('[class*="product"][class*="title"]', '[class*="product"][class*="name"]',
                        '[data-testid*="title"]', "h2", "h3") + _CdpMarketplaceConnector.title_selectors
     old_price_selectors = ('[class*="old-price"]', '[class*="oldPrice"]', 'strike', 'del', 's')
@@ -202,13 +203,25 @@ class GroceryStorefront(_CdpMarketplaceConnector):
         return listings
 
     async def _http_capture(self, url, card_url=None):
-        try:
-            response = await self.transport.http_get(url, timeout=8)
-        except AccessError as error:
-            return [], None, str(error)
+        current = url
+        for _ in range(4):
+            try:
+                response = await self.transport.http_get(current, timeout=8)
+            except AccessError as error:
+                return [], None, str(error)
+            if response.status_code in {301, 302, 303, 307, 308} and (location := response.headers.get("location")):
+                target = urljoin(current, location)
+                try:
+                    _, host = validate_url(target)
+                except AccessError as error:
+                    return [], response.status_code, str(error)
+                if host_matches(host, self.domain):
+                    current = target
+                    continue
+            break
         if not response.is_success:
             return [], response.status_code, f"http_{response.status_code}"
-        capture = {"http_status": response.status_code}
+        capture = {"http_status": response.status_code, "final_url": current}
         soup = BeautifulSoup(response.text, "html.parser")
         if error := _capture_error(capture, soup):
             return [], response.status_code, error
@@ -224,7 +237,9 @@ class GroceryStorefront(_CdpMarketplaceConnector):
         if self.fast_http:
             rows, status, error = await self._http_capture(url)
             initial = self._search_result(started, model=model, limit=limit, listings=rows, status=status, error=error)
-            if self._use_http_search(rows, initial) or error in {"source_policy_denied", "ssrf_blocked"}:
+            if not self.browser_fallback or self._use_http_search(rows, initial) or error in {
+                "source_policy_denied", "ssrf_blocked",
+            }:
                 return initial
         rows, status, error = await self._capture(url)
         if initial and error in {"browser_worker_not_configured", "worker_auth_not_configured"}:
@@ -241,7 +256,7 @@ class GroceryStorefront(_CdpMarketplaceConnector):
         if self.fast_http:
             rows, status, error = await self._http_capture(url, url)
             initial = self._card_result(rows, model, status, error)
-            if any(offer.price is not None for offer in initial.offers) or error in {
+            if not self.browser_fallback or any(offer.price is not None for offer in initial.offers) or error in {
                 "source_policy_denied", "ssrf_blocked",
             }:
                 return initial

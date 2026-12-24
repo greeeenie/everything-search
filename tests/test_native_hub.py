@@ -37,6 +37,26 @@ GROCERY_URLS = {
     "metro": "https://online.metro-cc.ru/products/moloko/",
     "fix_price": "https://fix-price.com/catalog/napitki/p-1234567-moloko",
 }
+DIY_BOOK_URLS = {
+    "baucenter": "https://www.baucenter.ru/product/drill-123/",
+    "vseinstrumenti": "https://www.vseinstrumenti.ru/product/drill-123/",
+    "maxidom": "https://www.maxidom.ru/catalog/drills/123/",
+    "stroylandiya": "https://www.stroylandiya.ru/products/drill-123/",
+    "chitai_gorod": "https://www.chitai-gorod.ru/product/book-123/",
+    "bookvoed": "https://www.bookvoed.ru/product/book-123/",
+    "labirint": "https://www.labirint.ru/books/123/",
+    "litres": "https://www.litres.ru/book/author/book-123/",
+}
+AUTO_PHARMACY_URLS = {
+    "autopiter": "https://autopiter.ru/goods/OC196/knechtmahle/id123",
+    "avtoall": "https://www.avtoall.ru/filter-123/",
+    "emex": "https://emex.ru/products/OC196/Mahle",
+    "bi_bi": "https://bi-bi.ru/product/e0000757118",
+    "uteka": "https://omsk.uteka.ru/product/medicine-123/",
+    "zdravcity": "https://zdravcity.ru/p_medicine-123.html",
+    "eapteka": "https://www.eapteka.ru/goods/id123/",
+    "asna": "https://www.asna.ru/cards/medicine.html",
+}
 
 
 def listing(source, price=None, *, title=MODEL, model=MODEL, url=None, **kwargs):
@@ -57,8 +77,9 @@ def hub(settings, store):
     return NativeMarketplaceHub(settings, store, transport=transport)
 
 
-def test_registry_routes_all_seventeen_sources(hub):
-    urls = URLS | GROCERY_URLS
+def test_registry_routes_all_thirty_three_sources(hub):
+    urls = URLS | GROCERY_URLS | DIY_BOOK_URLS | AUTO_PHARMACY_URLS
+    assert len(hub.connectors) == 33
     assert hub.known_marketplaces == set(urls)
     for source, url in urls.items():
         assert hub.connector_for_url(url) is hub.connectors[source]
@@ -352,7 +373,7 @@ async def test_diagnose_egress_includes_native_cdp_health(hub):
     result = await engine.diagnose_egress()
     assert result["distinct_ips"]
     assert result["marketplace_hub"] == {
-        "status": "ok", "engine": "native", "connectors": sorted(URLS | GROCERY_URLS),
+        "status": "ok", "engine": "native", "connectors": sorted(URLS | GROCERY_URLS | DIY_BOOK_URLS | AUTO_PHARMACY_URLS),
         "cdp": {"reachable": True, "browser": "Chromium"}, "breakers": {},
     }
     hub.transport.cdp_health.return_value = {"reachable": False}

@@ -508,6 +508,10 @@ async def test_fix_price_native_search_on_no_auth_gateway(settings, monkeypatch)
     ) as client:
         status = (await client.get("/api/v1/status?quick=1")).json()
         assert status["auth"] == "none" and "fix_price" in status["grocery_marketplaces"]
+        assert status["diy_marketplaces"] == shipping.diy_marketplaces
+        assert status["books_marketplaces"] == shipping.books_marketplaces
+        assert status["auto_marketplaces"] == shipping.auto_marketplaces
+        assert status["pharmacy_marketplaces"] == shipping.pharmacy_marketplaces
         response = await client.post("/api/v1/products/search", json={
             "query": "шампунь", "marketplaces": ["фикс-прайс"],
         })
@@ -862,7 +866,7 @@ async def test_samokat_reloads_tools_on_error_and_card_search_fallback_matches_i
 def test_marketplace_groups_aliases_and_default_settings(settings, group, monkeypatch):
     monkeypatch.delenv("RESEARCH_CONFIG", raising=False)
     shipping = Settings.load()
-    assert len(shipping.enabled_marketplaces) == 10 and len(shipping.marketplaces) == 17
+    assert len(shipping.enabled_marketplaces) == 10 and len(shipping.marketplaces) == 33
     assert shipping.grocery_marketplaces == list(GROCERY_MARKETPLACES)
     assert shipping.marketplaces["fix_price"] == "fix-price.com"
     assert shipping.domains["fix-price.com"] == shipping.domains["api.fix-price.com"] == "RU"
@@ -875,9 +879,9 @@ def test_marketplace_groups_aliases_and_default_settings(settings, group, monkey
     assert [source for source, _ in engine._shop_targets(["all"])] == list(shipping.marketplaces)
     engine.settings.grocery_marketplaces = ["metro", "lenta"]
     assert engine._shop_targets([group]) == [("metro", "online.metro-cc.ru"), ("lenta", "lenta.com")]
-    assert len(engine._shop_targets([f"s{i}.example.com" for i in range(20)])) == 20
-    with pytest.raises(ValueError, match="At most 20 marketplaces"):
-        engine._shop_targets([f"s{i}.example.com" for i in range(21)])
+    assert len(engine._shop_targets([f"s{i}.example.com" for i in range(40)])) == 40
+    with pytest.raises(ValueError, match="At most 40 marketplaces"):
+        engine._shop_targets([f"s{i}.example.com" for i in range(41)])
     for name in GROCERY_MARKETPLACES:
         assert adapter_for("https://" + MARKETPLACE_DOMAINS[name]).name == name
         assert Fetcher(shipping, engine.store).marketplace_enabled("https://" + MARKETPLACE_DOMAINS[name])

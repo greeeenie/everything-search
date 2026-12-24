@@ -1,6 +1,6 @@
 # Everything Search / Research v3
 
-Research v3 включает 17 встроенных коннекторов маркетплейсов. API запускает их в своём процессе и обращается к локальному worker для браузерных запросов. [Развёртывание v3](deploy/docker-hub/README.md) описывает стек из API, worker, Chromium и SearXNG.
+Research v3.1 включает 33 встроенных коннектора маркетплейсов. API запускает их в своём процессе и обращается к локальному worker для браузерных запросов. [Развёртывание v3](deploy/docker-hub/README.md) описывает стек из API, worker, Chromium и SearXNG.
 
 MCP и REST API для исследования открытого интернета и товарных предложений. Подключение клиентов описано в [инструкции по подключению](docs/CONNECTING.md).
 
@@ -64,7 +64,19 @@ Pi самостоятельно поддерживает SSH-соединени�
 
 `Product` описывает модель, `Offer` описывает предложение с ценой, продавцом, состоянием, наличием, доставкой и источником. По умолчанию поиск охватывает `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda` и `detsky_mir`. Дополнительные магазины можно передавать доменами в `marketplaces`.
 
-Передайте `marketplaces=["groceries"]` для поиска по `samokat`, `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, `metro` и `fix_price`, либо `marketplaces=["all"]` для всех площадок. ВкусВилл использует анонимный MCP. Самокат можно подключить по OAuth на `https://search.example.com/integrations/samokat/connect`. До подключения Самокат пропускается, остальные магазины доступны в штатном режиме. [Настройка Самоката](docs/CONNECTING.md#samokat-catalog-oauth--подключение-каталога-самоката)
+Для поиска по всем 33 площадкам передайте `marketplaces=["all"]`. Можно выбрать одну или несколько групп.
+
+| `marketplaces` | RU | Площадки в стандартной конфигурации |
+|---|---|---|
+| `["groceries"]` | `["продукты"]` | `vkusvill`, `yandex_lavka`, `lenta`, `magnit`, `metro`, `fix_price` |
+| `["diy"]` | `["стройка"]` | `baucenter`, `vseinstrumenti`, `maxidom`, `stroylandiya` |
+| `["books"]` | `["книги"]` | `chitai_gorod`, `bookvoed`, `labirint`, `litres` |
+| `["auto"]` | `["автозапчасти"]` | `autopiter`, `avtoall`, `emex`, `bi_bi` |
+| `["pharmacy"]` | `["аптеки"]` | `uteka`, `zdravcity`, `eapteka`, `asna` |
+
+Для поиска запчастей укажите артикул, например `{"query":"OC196","marketplaces":["auto"]}`. Для проверки цен в аптеках Омска передайте `{"query":"ибупрофен","marketplaces":["аптеки"],"city":"Омск"}`. Ютека выбирает регион по городу. При неизвестном городе используется основной сайт. Число аптек и минимальная цена относятся к выдаче агрегатора.
+
+Для Самоката укажите `["samokat"]` или `["groceries","samokat"]`. ВкусВилл использует анонимный MCP. Самокат можно подключить по OAuth на `https://search.example.com/integrations/samokat/connect`. До подключения Самокат пропускается, остальные магазины доступны в штатном режиме. [Настройка Самоката](docs/CONNECTING.md#samokat-catalog-oauth--подключение-каталога-самоката)
 
 Поддерживаются три статуса доказательств.
 

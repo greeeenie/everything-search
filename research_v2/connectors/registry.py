@@ -6,23 +6,39 @@ import json
 from time import monotonic
 
 from .aliexpress import AliExpressConnector
+from .asna import AsnaConnector
+from .autopiter import AutopiterConnector
 from .avito import AvitoConnector
+from .avtoall import AvtoallConnector
 from .base import ConnectorSearchResult, ConnectorTransport, MarketplaceConnector, SourceOutcome
+from .baucenter import BaucenterConnector
+from .bi_bi import BiBiConnector
+from .bookvoed import BookvoedConnector
+from .chitai_gorod import ChitaiGorodConnector
 from .citilink import CitilinkConnector
 from .detmir import DetmirConnector
 from .dns import DnsConnector
+from .eapteka import EaptekaConnector
+from .emex import EmexConnector
 from .fix_price import FixPriceConnector
+from .labirint import LabirintConnector
 from .lamoda import LamodaConnector
 from .lenta import LentaConnector
+from .litres import LitresConnector
 from .magnit import MagnitConnector
+from .maxidom import MaxidomConnector
 from .megamarket import MegamarketConnector
 from .metro import MetroConnector
 from .ozon import OzonConnector
 from .samokat import SamokatConnector
+from .stroylandiya import StroylandiyaConnector
+from .uteka import UtekaConnector
 from .vkusvill import VkusVillConnector
+from .vseinstrumenti import VseInstrumentiConnector
 from .wildberries import WildberriesConnector
 from .yandex_lavka import YandexLavkaConnector
 from .yandex_market import YandexMarketConnector
+from .zdravcity import ZdravcityConnector
 from ..config import Settings
 from ..discovery import canonical_url
 from ..models import Offer, Product
@@ -40,6 +56,10 @@ CONNECTOR_TYPES = (
     DnsConnector, CitilinkConnector, MegamarketConnector, LamodaConnector, DetmirConnector,
     SamokatConnector, VkusVillConnector, YandexLavkaConnector, LentaConnector, MagnitConnector, MetroConnector,
     FixPriceConnector,
+    BaucenterConnector, VseInstrumentiConnector, MaxidomConnector, StroylandiyaConnector,
+    ChitaiGorodConnector, BookvoedConnector, LabirintConnector, LitresConnector,
+    AutopiterConnector, AvtoallConnector, EmexConnector, BiBiConnector,
+    UtekaConnector, ZdravcityConnector, EaptekaConnector, AsnaConnector,
 )
 BREAKER_FAILURES = {"blocked", "timeout", "error"}
 SEARCH_TIMEOUT = 60

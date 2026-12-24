@@ -19,6 +19,7 @@ from .wildberries import (
     id_text,
     image_url,
     json_objects,
+    json_value,
     label,
     mapping,
     market_url,
@@ -63,10 +64,14 @@ def _sku(url):
 
 
 def _price_fields(node):
-    public = rub(node.get("priceWithoutCard") or node.get("regularPrice") or node.get("price"))
+    price = node.get("price")
+    public = rub(node.get("priceWithoutCard") or node.get("regularPrice"))
+    if public is None and not (isinstance(price, dict) and "textStyle" in price):
+        public = rub(price)
     conditional = rub(node.get("cardPrice") or node.get("priceWithCard") or node.get("ozonCardPrice"))
     original = rub(node.get("originalPrice") or node.get("oldPrice"))
     entries = node.get("prices") or node.get("price")
+    card_style = "CARD" in (label(mapping(node.get("priceStyle")).get("styleType")) or "").upper()
     for entry in rows(entries):
         caption = " ".join(filter(None, (label(entry.get(k)) for k in ("label", "description", "subtitle", "type", "style", "textStyle"))))
         role = caption.upper().removeprefix("PRICE_")
@@ -79,6 +84,8 @@ def _price_fields(node):
             conditional = amount
         elif re.search(r"original|old|crossed|strikethrough", caption, re.I):
             original = amount
+        elif card_style and (role in {"", "PRICE"} or entry.get("textStyle") == "PRICE"):
+            conditional = amount
         elif public is None:
             # An unlabelled atom can only be used when it isn't one of several prices.
             if isinstance(entries, dict) or (isinstance(entries, list) and len(entries) == 1):
@@ -99,6 +106,21 @@ def _rating_fields(atoms):
     return stars, reviews
 
 
+def _widget_payloads(capture):
+    payloads = list(capture.payloads)
+    remaining = 4_000_000
+    for element in capture.soup.select('[id^="state-"][data-state]'):
+        key = element["id"].removeprefix("state-").split("-", 1)[0]
+        raw = element["data-state"]
+        if not key or not raw or len(raw) > min(remaining, 2_000_000):
+            continue
+        remaining -= len(raw)
+        state = json_value(raw)
+        if isinstance(state, (dict, list)):
+            payloads.append({key: state})
+    return payloads
+
+
 def _widgets(payloads, prefix):
     for node in json_objects(payloads):
         for key, value in node.items():
@@ -108,9 +130,10 @@ def _widgets(payloads, prefix):
 
 def _widget_stock(item):
     stock = availability(item.get("isAvailable", item.get("availability")))
-    if stock != "unknown":
-        return stock
-    if item.get("isOutOfStock") is True or item.get("soldOut") is True:
+    if stock == "out_of_stock" or item.get("isOutOfStock") is True or item.get("soldOut") is True:
+        return "out_of_stock"
+    buttons = mapping(item.get("multiButton"))
+    if buttons.get("disabled") is True or buttons.get("isDisabled") is True:
         return "out_of_stock"
     purchase_button = False
     for node in json_objects(item):
@@ -118,17 +141,21 @@ def _widget_stock(item):
         if text and re.search(r"нет в наличии|товар закончился", text, re.I):
             return "out_of_stock"
         action = label(node.get("actionType") or node.get("type"))
-        if node.get("disabled") is not True and (
-            (action and action.casefold() in {"addtocart", "add_to_cart", "buy"})
+        nested_action = mapping(node.get("action"))
+        action_id = label(nested_action.get("id"))
+        if (
+            any(value and value.casefold() in {"addtocart", "add_to_cart", "buy"} for value in (action, action_id))
             or (text and re.fullmatch(r"в корзину|купить", text, re.I))
         ):
+            if any(part.get("disabled") is True or part.get("isDisabled") is True for part in (node, nested_action)):
+                return "out_of_stock"
             purchase_button = True
-    return "in_stock" if purchase_button else "unknown"
+    return "in_stock" if purchase_button and stock == "unknown" else stock
 
 
 def _widget_tiles(capture, model):
     listings = []
-    for item in json_objects(capture.payloads):
+    for item in json_objects(_widget_payloads(capture)):
         state = item.get("mainState")
         if not isinstance(state, list):
             continue
@@ -144,8 +171,11 @@ def _widget_tiles(capture, model):
                 title = label(text_atom.get("text")) or title
             if price_atom := mapping(atom_data.get("priceV2")):
                 public, conditional, original = _price_fields(price_atom)
-            if atom_data.get("labelList"):
-                stars, reviews = _rating_fields(atom_data["labelList"])
+            for key in ("labelList", "labelListV2"):
+                if atom_data.get(key):
+                    score, total = _rating_fields(atom_data[key])
+                    stars = score if score is not None else stars
+                    reviews = total if total is not None else reviews
         if not title:
             continue
         images = item.get("images") or item.get("image") or mapping(item.get("tileImage")).get("items")
@@ -283,23 +313,38 @@ def _card_listings(capture, url, model):
     product_by_id = {product.id: product for product in products}
     schema = next((node for node in schema_products(nodes)
                    if label(node.get("name")) and _sku(_url(node.get("url")) or url) == _sku(url)), {})
+    payloads = _widget_payloads(capture)
     heading = attr_text(capture.soup, "h1") or label(schema.get("name"))
     if not heading:
-        heading = next((label(node.get("title") or node.get("name")) for node in _widgets(capture.payloads, "webProductHeading")
+        heading = next((label(node.get("title") or node.get("name")) for node in _widgets(payloads, "webProductHeading")
                         if label(node.get("title") or node.get("name"))), None)
     if not heading:
         return []
     public = conditional = original = None
     stock = "unknown"
-    for node in _widgets(capture.payloads, "webPrice"):
+    for node in _widgets(payloads, "webPrice"):
         public, conditional, original = _price_fields(node)
         stock = availability(node.get("isAvailable", node.get("availability")))
         if public or conditional or stock != "unknown":
             break
-    seller = next((name for node in _widgets(capture.payloads, "webCurrentSeller")
-                   if (name := label(node.get("sellerName") or node.get("seller") or node.get("name") or node.get("title")))), None)
+    seller = None
+    for node in _widgets(payloads, "webCurrentSeller"):
+        cell_title = mapping(mapping(mapping(node.get("sellerCell")).get("centerBlock")).get("title"))
+        candidates = (cell_title.get("text"), *(node.get(key) for key in ("sellerName", "name", "seller", "link", "title", "text")))
+        for raw_name in candidates:
+            name = label(raw_name)
+            if (
+                name
+                and name.casefold() not in {"магазин", "перейти"}
+                and "подписчик" not in name.casefold()
+                and not name.startswith(("/", "http"))
+            ):
+                seller = name
+                break
+        if seller:
+            break
     specs = {}
-    for node in _widgets(capture.payloads, "webCharacteristics"):
+    for node in _widgets(payloads, "webCharacteristics"):
         for key in ("characteristics", "shortCharacteristics", "items", "properties"):
             specs.update(specifications(node.get(key)))
     for group in capture.soup.select("[data-widget='webCharacteristics'] dl"):
@@ -309,7 +354,15 @@ def _card_listings(capture, url, model):
     aggregate = mapping(schema.get("aggregateRating"))
     stars = rating(aggregate.get("ratingValue"))
     reviews_count = count(aggregate.get("reviewCount", aggregate.get("ratingCount")))
-    for node in _widgets(capture.payloads, "webReview"):
+    for node in _widgets(payloads, "webReviewProductScore"):
+        stars = rating(node.get("totalScore")) or stars
+        if (total := count(node.get("reviewsCount"))) is not None:
+            reviews_count = total
+        if stars is not None and reviews_count is not None:
+            break
+    for node in _widgets(payloads, "webReview"):
+        if stars is not None and reviews_count is not None:
+            break
         stars = stars or rating(node.get("rating") or node.get("score"))
         if reviews_count is None:
             reviews_count = count(node.get("reviewsCount", node.get("reviewCount")))

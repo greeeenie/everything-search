@@ -10,6 +10,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 GROCERY_MARKETPLACES = ("vkusvill", "yandex_lavka", "lenta", "magnit", "metro", "fix_price")
+DIY_MARKETPLACES = ("baucenter", "vseinstrumenti", "maxidom", "stroylandiya")
+BOOKS_MARKETPLACES = ("chitai_gorod", "bookvoed", "labirint", "litres")
+AUTO_MARKETPLACES = ("autopiter", "avtoall", "emex", "bi_bi")
+PHARMACY_MARKETPLACES = ("uteka", "zdravcity", "eapteka", "asna")
 
 
 @dataclass
@@ -19,6 +23,10 @@ class Settings:
     marketplaces: dict[str, str] = field(default_factory=dict)
     enabled_marketplaces: list[str] = field(default_factory=list)
     grocery_marketplaces: list[str] = field(default_factory=list)
+    diy_marketplaces: list[str] = field(default_factory=list)
+    books_marketplaces: list[str] = field(default_factory=list)
+    auto_marketplaces: list[str] = field(default_factory=list)
+    pharmacy_marketplaces: list[str] = field(default_factory=list)
     native_search_marketplaces: list[str] = field(default_factory=list)
     automatic_challenges: dict[str, dict] = field(default_factory=dict)
     browser_timeout: float = 30

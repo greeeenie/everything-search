@@ -1,6 +1,7 @@
 """Native connector contracts with recorded-shape responses and no live transport."""
 
 from decimal import Decimal
+from html import escape
 import json
 from unittest.mock import AsyncMock, Mock
 
@@ -14,6 +15,7 @@ from research_v2.connectors.ozon import OzonConnector
 from research_v2.connectors.wildberries import WildberriesConnector
 from research_v2.connectors.yandex_market import YandexMarketConnector
 from research_v2.network import AccessError
+from research_v2.shopping import normalize_conditional_price
 
 MODEL = "Wanbo Vali 1 Pro"
 WRONG_MODEL = "Wanbo ToGo Pro"
@@ -234,6 +236,79 @@ async def test_ozon_widgets_separate_card_and_public_prices(transport, blocked):
         assert transport.camoufox_fetch.await_args.kwargs["allow_search"] is True
     else:
         transport.camoufox_fetch.assert_not_awaited()
+
+
+def ozon_state(key, data):
+    raw = escape(json.dumps(data, ensure_ascii=False))
+    return f'<div id="state-{key}-123-default" data-state="{raw}"></div>'
+
+
+@pytest.mark.parametrize("dom_price", [None, 11729, 12851])
+async def test_ozon_embedded_tile_card_price_and_dom_enrichment(transport, dom_price):
+    tile = {
+        "action": {"link": "/product/wanbo-123/"},
+        "mainState": [
+            {"type": "priceV2", "priceV2": {
+                "price": [{"text": "11\u2009729\u2009₽", "textStyle": "PRICE"}],
+                "priceStyle": {"styleType": "CARD_PRICE"},
+            }},
+            {"type": "textAtom", "textAtom": {"text": MODEL}},
+            {"type": "labelListV2", "labelListV2": {"items": [
+                {"title": {"text": "4,8"}}, {"title": {"text": "1 042 отзыва"}},
+            ]}},
+        ],
+        "multiButton": {"ozonButton": {"type": "addToCart"}},
+    }
+    unavailable = {**tile, "action": {"link": "/product/wanbo-124/"},
+                   "multiButton": {"ozonButton": {"type": "addToCart", "disabled": True}}}
+    html = '<div id="state-invalid-1" data-state="{"></div>'
+    html += ozon_state("tileGridDesktop", {"items": [tile, unavailable]})
+    if dom_price:
+        html += f'<article><a href="/product/wanbo-123/">{MODEL}</a><ins>{dom_price} ₽</ins></article>'
+    returns(transport.cdp_fetch, browser(html))
+    result = await OzonConnector(transport).search(MODEL)
+    assert len(result.offers) == 1
+    offer = result.offers[0]
+    assert (offer.price, offer.price_scope) == ((12851, "public") if dom_price == 12851 else (None, "conditional"))
+    assert offer.conditional_price == 11729 and offer.price_conditions == ["bank_card"]
+    assert (offer.rating, offer.reviews_count, offer.availability) == (4.8, 1042, "in_stock")
+    effective = normalize_conditional_price(offer)
+    assert effective.price == (12851 if dom_price == 12851 else 11729)
+    assert effective.price_scope == offer.price_scope
+
+
+@pytest.mark.parametrize("style", ["ORIGINAL_PRICE", "OLD_PRICE"])
+async def test_ozon_embedded_tile_crossed_price_and_nested_action(transport, style):
+    tile = {
+        "link": "/product/wanbo-123/", "name": MODEL,
+        "mainState": [{"atom": {"priceV2": {
+            "price": [{"text": "11 729 ₽", "textStyle": "PRICE"}, {"text": "18 000 ₽", "textStyle": style}],
+            "priceStyle": {"styleType": "OZON_CARD_PRICE"},
+        }}}],
+        "multiButton": {"ozonButton": {"action": {"id": "addToCart"}}},
+    }
+    returns(transport.cdp_fetch, browser(ozon_state("tileGridDesktop", {"items": [tile]})))
+    offer, = (await OzonConnector(transport).search(MODEL)).offers
+    assert (offer.price, offer.conditional_price, offer.original_price) == (None, 11729, 18000)
+
+
+async def test_ozon_embedded_product_widgets_only(transport):
+    html = "".join(ozon_state(key, data) for key, data in {
+        "webPrice": {"isAvailable": True, "price": "12\u2009851\u2009₽", "cardPrice": "11\u2009729\u2009₽"},
+        "webProductHeading": {"title": MODEL},
+        "webReviewProductScore": {"totalScore": 4.9, "reviewsCount": 107},
+        "webCurrentSeller": {
+            "header": {"title": {"text": "Магазин"}, "badge": {"subscribed": {"text": "14.5 K подписчиков"}}},
+            "sellerCell": {"centerBlock": {"title": {"text": "Wanbo Store"}, "subtitle": {"text": "Перейти"}}},
+        },
+        "webCharacteristics": {"items": [{"title": "Модель", "value": "Vali 1 Pro"}]},
+    }.items())
+    returns(transport.cdp_fetch, browser(html))
+    result = await OzonConnector(transport).get_card("123")
+    offer, = result.offers
+    assert (offer.title, offer.price, offer.conditional_price) == (MODEL, 12851, 11729)
+    assert (offer.rating, offer.reviews_count, offer.seller) == (4.9, 107, "Wanbo Store")
+    assert result.products[0].specifications == {"Модель": "Vali 1 Pro"}
 
 
 async def test_ozon_itemlist_and_review_fallback(transport):
