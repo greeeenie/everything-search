@@ -40,13 +40,15 @@ mcp = FastMCP(
         "accounts. State counts only for the observed sample and give denominators. "
         "Avoid inferring defect rates. Unattributed Reddit excerpts can mix posts and replies."
         " For multi-source research always specify mode=quick or mode=deep. "
-        "For shopping use search_products or compare_prices with an exact model and delivery city. "
+        "For shopping use search_products or compare_prices. Pass the exact model and city when known. "
+        "Infer category automatically from the request (general, groceries, diy, books, auto, pharmacy), "
+        "or omit both category and marketplaces for server auto-detection. "
+        "Never ask the user to choose stores or categories. Specify marketplaces only when requested. "
         "Supported marketplaces are wildberries, ozon, yandex_market, avito, aliexpress, dns, "
         "citilink, megamarket, lamoda, detsky_mir, samokat, vkusvill, yandex_lavka, lenta, magnit, metro, "
         "fix_price, baucenter, vseinstrumenti, maxidom, stroylandiya, chitai_gorod, bookvoed, labirint, "
         "litres, autopiter, avtoall, emex, bi_bi, uteka, zdravcity, eapteka and asna. "
-        'Omit marketplaces for the 10 defaults or use ["groceries"], ["diy"], ["books"], ["auto"], '
-        '["pharmacy"] or ["all"] for all 33. Use a part number for auto and a city for Uteka. '
+        'Use category="all" when asked to search all 33. Use a part number for auto when available. '
         "VkusVill uses anonymous MCP. Samokat requires an optional connection at /integrations/samokat/connect. "
         "Use compare_prices recommendations for public, conditional and used prices, "
         "and best_offer for confirmed city delivery totals. "

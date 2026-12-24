@@ -11,6 +11,10 @@ from .discovery import Discovery, canonical_url
 from .fetching import Fetcher
 from .models import Page, SearchHit, now
 from .network import EgressRouter
+from .routing import (
+    AUTO_ALIASES, BOOKS_ALIASES, CATEGORY_ALIASES, DIY_ALIASES, GROCERY_ALIASES, PHARMACY_ALIASES,
+    classify_query,
+)
 from .shopping import (
     ADAPTERS, MARKETPLACE_DOMAINS, adapter_for, available_priced_offer, dedupe_reviews, merge_product,
     model_matches, normalize_conditional_price, offer_key, product_matches, review_excerpts,
@@ -33,11 +37,11 @@ MARKETPLACE_ALIASES = {
     "ютека": "uteka", "здравсити": "zdravcity", "еаптека": "eapteka", "сбер еаптека": "eapteka",
     "сбереаптека": "eapteka", "асна": "asna",
 }
-GROCERY_ALIASES = {"groceries", "grocery", "food", "продукты"}
-DIY_ALIASES = {"diy", "construction", "tools", "стройка", "стройматериалы", "инструменты", "ремонт"}
-BOOKS_ALIASES = {"books", "book", "книги", "книжные", "книжный"}
-AUTO_ALIASES = {"auto", "auto_parts", "autoparts", "parts", "авто", "автозапчасти", "запчасти"}
-PHARMACY_ALIASES = {"pharmacy", "pharmacies", "apteka", "medicine", "аптеки", "аптека", "лекарства"}
+CATEGORY_EXTRAS = {
+    "diy": ("ozon", "wildberries", "yandex_market"),
+    "books": ("ozon", "wildberries"),
+    "auto": ("ozon", "wildberries"),
+}
 MAX_MARKETPLACES = 40
 FALLBACK_SOURCES = {"avito", "ozon", "yandex_market"}
 FALLBACK_STATUSES = {"blocked", "timeout", "error", "unhealthy"}
@@ -162,6 +166,31 @@ class Engine:
             raise ValueError(f"At most {MAX_MARKETPLACES} marketplaces")
         return targets
 
+    def _resolve_targets(self, marketplaces, category, query, model=None, specifications=None):
+        if marketplaces:
+            mode = "explicit_marketplaces"
+            resolved = None
+            targets = self._shop_targets(marketplaces)
+        else:
+            if category is None:
+                mode = "auto_detected"
+                resolved = classify_query(query, model=model, specifications=specifications)
+            else:
+                mode = "explicit_category"
+                resolved = CATEGORY_ALIASES.get(category.strip().casefold().replace("ё", "е"))
+                if resolved is None:
+                    raise ValueError(f"Unknown category: {category}")
+            extras = [
+                name for name in CATEGORY_EXTRAS.get(resolved, ())
+                if name in self.settings.marketplaces or name in MARKETPLACE_DOMAINS
+            ]
+            targets = self._shop_targets(None if resolved == "general" else [resolved, *extras])
+        return targets, {
+            "mode": mode,
+            "category": resolved,
+            "marketplaces": [source for source, _ in targets],
+        }
+
     async def search_products(
         self,
         query,
@@ -176,6 +205,7 @@ class Engine:
         region=None,
         dynamic=False,
         specifications=None,
+        category: str | None = None,
     ):
         if (
             min_price is not None
@@ -188,7 +218,7 @@ class Engine:
             search_query += " " + " ".join(f"{k} {v}" for k, v in specifications.items())
         if not search_query.strip() or len(search_query.strip()) > 500 or not 1 <= max_results <= 20:
             raise ValueError("query must contain 1..500 characters; limit 1..20")
-        targets = self._shop_targets(marketplaces)
+        targets, routing = self._resolve_targets(marketplaces, category, query, model, specifications)
         domains = [domain for _, domain in targets]
         hub_products, hub_offers, outcomes, errors = [], [], [], []
         fallback_sources = set()
@@ -255,6 +285,7 @@ class Engine:
         output = {
             "query": query,
             "model": model,
+            "routing": routing,
             "city": city,
             "checked_at": now(),
             "products": [],
@@ -403,12 +434,14 @@ class Engine:
                 offer.total_price = offer.price + amount
 
     async def compare_prices(
-        self, model, marketplaces=None, city=None, condition=None, max_results=12, region=None
+        self, model, marketplaces=None, city=None, condition=None, max_results=12, region=None,
+        category: str | None = None,
     ):
         result = await self.search_products(
             model,
             model=model,
             marketplaces=marketplaces,
+            category=category,
             city=city,
             condition=condition,
             max_results=max_results,

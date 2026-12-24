@@ -16,9 +16,13 @@ logs, and responses.
 
 The REST operations below accept JSON and return JSON. The [OpenAPI schema]({{BASE_URL}}/openapi.json) lists every operation and its fields. MCP-capable agents can connect to `{{BASE_URL}}/mcp`. Use `GET {{BASE_URL}}/api/v1/status?quick=1` to check credentials and see configured marketplaces without live egress probes.
 
-The gateway runs 33 built-in marketplace connectors. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`.
+## Automatic store selection
 
-Pass `marketplaces=["all"]` to query all 33 connectors or select groups by English or Russian name.
+For `search_products` and `compare_prices`, infer `category` from the user's request and pass `city` when known. Never ask the user to choose stores or categories. You can omit both `category` and `marketplaces` for automatic server classification from `query`, `model`, and `specifications`.
+
+Use `pharmacy` for medicines and `groceries` for food. These search the corresponding groups below. Use `diy` for tools and renovation, which adds Ozon, Wildberries, and Yandex Market to the specialist stores. Both `books` for publications and `auto` for vehicle parts and oils add Ozon and Wildberries. Electronics and unrecognized products use `general`, covering `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`. Use `category="all"` only when asked to search all 33 connectors.
+
+A nonempty `marketplaces` list overrides category selection. Use it for requested stores or exact groups, such as `marketplaces=["diy"]` for just the four DIY stores or `marketplaces=["all"]` for all 33. Check `routing.mode`, `routing.category` (null for explicit marketplaces), and `routing.marketplaces` for the selected targets.
 
 | `marketplaces` | RU | Included by default in this group |
 |---|---|---|
@@ -28,7 +32,7 @@ Pass `marketplaces=["all"]` to query all 33 connectors or select groups by Engli
 | `["auto"]` | `["автозапчасти"]` | `autopiter`, `avtoall`, `emex`, `bi_bi` |
 | `["pharmacy"]` | `["аптеки"]` | `uteka`, `zdravcity`, `eapteka`, `asna` |
 
-For parts, use an article number such as `{"query":"OC196","marketplaces":["auto"]}`. For pharmacies, pass a city, for example `{"query":"ибупрофен","marketplaces":["pharmacy"],"city":"Омск"}`. Uteka selects its regional catalog by city and uses the main site for unknown cities. Report its minimum listed price and pharmacy count separately from delivery costs.
+For parts, an article number such as `{"query":"OC196"}` can trigger automatic routing. For pharmacies, include a known city, for example `{"query":"ибупрофен","category":"pharmacy","city":"Омск"}`. Uteka selects its regional catalog by city and uses the main site for unknown cities. Report its minimum listed price and pharmacy count separately from delivery costs.
 
 Use `["groceries","samokat"]` to include Samokat. VkusVill uses its anonymous MCP endpoint. Samokat is optional and is skipped until the operator connects it at `{{BASE_URL}}/integrations/samokat/connect`. The quick status response includes `grocery_marketplaces`, `diy_marketplaces`, `books_marketplaces`, `auto_marketplaces`, `pharmacy_marketplaces`, and `samokat_oauth_connected`.
 

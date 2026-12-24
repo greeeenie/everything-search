@@ -24,7 +24,7 @@ from .config import (
     AUTO_MARKETPLACES, BOOKS_MARKETPLACES, DIY_MARKETPLACES, GROCERY_MARKETPLACES, PHARMACY_MARKETPLACES,
 )
 from .engine import get_engine
-from .tools import Limit, Region
+from .tools import Category, Limit, Region
 
 SERVICE = "research-v2"
 try:
@@ -56,6 +56,7 @@ class ApiRequest(BaseModel):
 
 class ProductCompare(ApiRequest):
     model: Query
+    category: Category = None
     marketplaces: list[str] | None = None
     city: str | None = None
     condition: Condition | None = None

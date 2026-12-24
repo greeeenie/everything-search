@@ -27,7 +27,13 @@ Use the configured public HTTPS origin. These examples use `https://search.examp
 
 Запросите API-токен у администратора. В примерах используется `https://search.example.com`. Если сервер развёрнут на другом домене, замените адрес во всех настройках. Храните токен в менеджере секретов клиента или в переменной окружения.
 
-The gateway serves 33 built-in connectors through MCP and REST. Default searches cover `wildberries`, `ozon`, `yandex_market`, `avito`, `aliexpress`, `dns`, `citilink`, `megamarket`, `lamoda`, and `detsky_mir`. Pass `marketplaces=["all"]` for all 33 or select groups below. Use `["groceries","samokat"]` to include the optional Samokat catalog. VkusVill uses its anonymous MCP endpoint.
+## Automatic store selection / Автоматический выбор магазинов
+
+MCP and REST share the same routing for product search and price comparison. Clients should infer `category` and pass `city` when known. Never ask users to choose stores or categories. Omit both `category` and `marketplaces` to let the server classify `query`, `model`, and `specifications`. The response reports the selection in `routing.mode`, `routing.category`, and `routing.marketplaces`.
+
+Food (`groceries`) and medicines (`pharmacy`) use the groups below. Tools and renovation (`diy`) add Ozon, Wildberries, and Yandex Market. Publications (`books`) and vehicle parts and oils (`auto`) add Ozon and Wildberries. Electronics and unknown products use the 10 `general` stores. Request `category="all"` for all 33 connectors.
+
+A nonempty `marketplaces` list takes priority and selects only the requested stores or groups. Use `["groceries","samokat"]` to include the optional Samokat catalog. VkusVill uses its anonymous MCP endpoint.
 
 | `marketplaces` | RU | Included by default in this group |
 |---|---|---|
@@ -37,7 +43,7 @@ The gateway serves 33 built-in connectors through MCP and REST. Default searches
 | `["auto"]` | `["автозапчасти"]` | `autopiter`, `avtoall`, `emex`, `bi_bi` |
 | `["pharmacy"]` | `["аптеки"]` | `uteka`, `zdravcity`, `eapteka`, `asna` |
 
-Через MCP и REST доступны 33 площадки. По умолчанию поиск идёт по 10 площадкам. Для поиска по всем передайте `marketplaces=["all"]`. Для запчастей подойдёт `{"query":"OC196","marketplaces":["автозапчасти"]}`. Для аптек используйте `{"query":"ибупрофен","marketplaces":["pharmacy"],"city":"Омск"}`. Ютека подбирает региональный каталог по городу. ВкусВилл доступен через анонимный MCP.
+В MCP и REST модель сама выбирает `category` и передаёт известный город. Если пропустить `category` и `marketplaces`, сервер определит категорию по запросу, модели товара и характеристикам. Например, `{"query":"OC196"}` направит поиск в автомагазины, Ozon и Wildberries. Для сравнения цен в аптеках подойдёт `{"model":"ибупрофен","category":"pharmacy","city":"Омск"}`. Ютека подбирает региональный каталог по городу. Непустой список `marketplaces` имеет приоритет. Выбранные площадки указаны в `routing.marketplaces`.
 
 ### Samokat catalog OAuth / Подключение каталога Самоката
 

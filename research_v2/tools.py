@@ -5,8 +5,16 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from .engine import get_engine
+from .routing import Category as ProductCategory
 
 Query = Annotated[str, Field(min_length=1, max_length=300)]
+Category = ProductCategory | None
+CATEGORY_DESCRIPTION = (
+    "Infer from the request: pharmacy for medicines, auto for vehicle parts and oils, diy for tools "
+    "and renovation, books for publications, groceries for food, general for electronics and other goods. "
+    "Use all only when requested. Omit category and marketplaces for server auto-detection. "
+    "A nonempty marketplaces list overrides category."
+)
 Region = Literal["RU", "EU"] | None
 Limit = Annotated[int, Field(ge=1, le=20)]
 
@@ -27,19 +35,22 @@ def register_tools(mcp):
         max_results: Limit = 9,
         region: Region = None,
         specifications: dict[str, str] | None = None,
+        category: Annotated[Category, Field(description=CATEGORY_DESCRIPTION)] = None,
     ) -> dict[str, Any]:
         """Find public product offers. Exact model prevents merging adjacent models.
 
-        Choose wildberries, ozon, yandex_market, avito, aliexpress, dns, citilink,
+        Infer category automatically from the request or omit both category and marketplaces
+        for server auto-detection. Never ask the user to choose stores or categories.
+        Pass city when known. Only restrict marketplaces when requested. Supported stores include
+        wildberries, ozon, yandex_market, avito, aliexpress, dns, citilink,
         megamarket, lamoda, detsky_mir, samokat, vkusvill, yandex_lavka, lenta, magnit,
         metro, fix_price, baucenter, vseinstrumenti, maxidom, stroylandiya, chitai_gorod,
         bookvoed, labirint, litres, autopiter, avtoall, emex, bi_bi, uteka, zdravcity,
-        eapteka, asna or explicit shop domains. Omit marketplaces for the 10 defaults.
-        Use ["groceries"], ["diy"], ["books"], ["auto"], ["pharmacy"] or ["all"] for all 33.
+        eapteka, asna or explicit shop domains. Use category="all" for all 33.
         Use a part number for auto and a city for Uteka. VkusVill is anonymous. Connect Samokat
         at /integrations/samokat/connect to include its catalog.
         Offers require verified in-stock availability, a positive price and currency.
-        Pass delivery city. Discovery candidates are diagnostic sources.
+        Discovery candidates are diagnostic sources.
         """
         return await get_engine().search_products(
             query,
@@ -53,6 +64,7 @@ def register_tools(mcp):
             max_results,
             region,
             specifications=specifications,
+            category=category,
         )
 
     @mcp.tool(annotations=read_only)
@@ -63,10 +75,13 @@ def register_tools(mcp):
         condition: Literal["new", "used", "refurbished"] | None = None,
         max_results: Limit = 12,
         region: Region = None,
+        category: Annotated[Category, Field(description=CATEGORY_DESCRIPTION)] = None,
     ) -> dict[str, Any]:
         """Compare exact-model offers by currency, condition and variants.
 
-        Choose ["groceries"], ["diy"], ["books"], ["auto"], ["pharmacy"] or ["all"] for all 33.
+        Infer category automatically from the request or omit both category and marketplaces
+        for server auto-detection. Never ask the user to choose stores or categories.
+        Pass city when known. Only restrict marketplaces when requested.
         Auto includes autopiter, avtoall, emex and bi_bi. Pharmacy includes uteka,
         zdravcity, eapteka and asna. Pass a city for regional Uteka prices.
         Offers require verified in-stock availability, a positive price and currency.
@@ -75,7 +90,9 @@ def register_tools(mcp):
         recommendations includes the best new public, new conditional and used
         offers, plus the five lowest public prices.
         """
-        return await get_engine().compare_prices(model, marketplaces, city, condition, max_results, region)
+        return await get_engine().compare_prices(
+            model, marketplaces, city, condition, max_results, region, category=category,
+        )
 
     @mcp.tool(annotations=read_only)
     async def get_product_details(
